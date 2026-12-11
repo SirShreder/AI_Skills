@@ -1,0 +1,27 @@
+# Cline Hook: {{HOOK_TYPE}}
+# {{DESCRIPTION}}
+# Windows VS Code: .ps1 extension required
+# Protocol: reads JSON from stdin, writes JSON to stdout
+
+# Read stdin as string (PowerShell 5.1: $input is a pipeline enumerator, not raw text)
+$stdin = ($input | Out-String)
+
+# Parse JSON input
+$event = $stdin | ConvertFrom-Json
+
+# TODO: Implement trigger conditions: {{TRIGGER_CONDITIONS}}
+# Example: check $event.tool_call.name and $event.tool_call.input.path
+
+# Action: {{ACTION}}
+{{ACTION_CODE}}
+
+# Build output JSON
+$result = @{
+    cancel = {{CANCEL_BOOL}}
+}
+
+{{ERROR_MESSAGE_BLOCK}}
+{{CONTEXT_MODIFICATION_BLOCK}}
+
+$result | ConvertTo-Json | Write-Output
+exit 0

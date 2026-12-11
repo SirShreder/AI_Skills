@@ -1,0 +1,37 @@
+.vscode/
+*.code-workspace
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg-link
+.venv/
+venv/
+.env
+.build/
+.dist/
+.pytest_cache/
+.coverage
+.pytest_cache/
+
+# Windows / macOS
+Thumbs.db
+.DS_Store
+*.lnk
+
+# Logs and temp
+*.log
+*.tmp
+*.temp
+~$*
+
+# Python packaging
+*.whl
+
+# AI Agent
+.clinerules/
+.agents/
+memory-bank/
+AGENTS.md

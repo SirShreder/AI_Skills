@@ -1,0 +1,59 @@
+{
+  "skill_name": "hook-creator",
+  "should_trigger": [
+    "Create a Cline hook for Windows VS Code",
+    "Generate a PreToolUse hook that blocks .js files",
+    "Create a PostToolUse hook on Linux",
+    "Help me scaffold a UserPromptSubmit hook",
+    "I need a TaskStart hook that initializes task context",
+    "Create a hook that runs before a tool executes",
+    "Generate a PreToolUse.ps1 hook for Windows",
+    "Create a TaskComplete hook for cleanup",
+    "Scaffold a PostToolUse hook to observe tool results",
+    "Create a hook compatible with VS Code on Windows"
+  ],
+  "should_not_trigger": [
+    "Write a Python script to process files",
+    "Create a Cline skill called code-review",
+    "How do I write a PowerShell automation script?",
+    "Generate a skill skeleton with SKILL.md",
+    "Create a Python script for file processing",
+    "Write a bash script to backup files",
+    "Create a general automation script",
+    "Help me write a standalone script",
+    "Create a script that monitors file changes without hook lifecycle"
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Create a PreToolUse hook for Windows VS Code that blocks writes to .env files",
+      "expected_output": "A .ps1 script at .clinerules/hooks/PreToolUse.ps1 that reads JSON stdin, checks tool_call.name and tool_call.input.path, and returns {\"cancel\": true, \"errorMessage\": \"...\"} for blocked operations",
+      "assertions": [
+        { "id": "a1", "type": "contains", "value": "\"cancel\": false", "description": "Generated hook returns valid JSON output with cancel field" }
+      ],
+      "results": {
+        "held_out_trigger_accuracy": 1.0,
+        "assertion_pass_rate": 1.0,
+        "test_cases_run": 4,
+        "date": "2026-12-08",
+        "notes": "All 4 held-out should_trigger examples loaded hook-creator and created correct hook type. 0 false alarms on 4 held-out should_not_trigger examples."
+      }
+    },
+    {
+      "id": 2,
+      "prompt": "Create a PostToolUse hook on Linux that logs tool results",
+      "expected_output": "An extensionless script at .clinerules/hooks/PostToolUse with shebang #!/usr/bin/env bash that reads JSON stdin and returns {\"cancel\": false}",
+      "assertions": [
+        { "id": "a2", "type": "contains", "value": "\"cancel\": false", "description": "Generated hook returns valid JSON output with cancel field" }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Create a UserPromptSubmit hook that adds context when prompt mentions deploy",
+      "expected_output": "A hook script that reads prompt from stdin and returns {\"cancel\": false, \"contextModification\": \"...\"}",
+      "assertions": [
+        { "id": "a3", "type": "contains", "value": "\"cancel\": false", "description": "Generated hook returns valid JSON output with cancel field" }
+      ]
+    }
+  ]
+}

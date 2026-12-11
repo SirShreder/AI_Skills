@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cline Hook Output (stdout)",
+  "description": "JSON payload hook scripts must write to stdout. Stdout is reserved for JSON only; use stderr for logging.",
+  "type": "object",
+  "properties": {
+    "cancel": {
+      "type": "boolean",
+      "description": "If true, execution is blocked."
+    },
+    "errorMessage": {
+      "type": "string",
+      "description": "Explanation when cancelled; serves as fallback reason."
+    },
+    "contextModification": {
+      "type": "string",
+      "description": "Text injected into conversation as <hook_context> block. Truncated at 50KB."
+    }
+  },
+  "examples": [
+    { "cancel": false },
+    { "cancel": true, "errorMessage": "Blocked: package.json", "contextModification": "Use .ts files only" },
+    { "cancel": false, "contextModification": "WORKSPACE_RULES: TypeScript project" }
+  ]
+}

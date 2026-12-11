@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Cline Hook: {{HOOK_TYPE}}
+# {{DESCRIPTION}}
+# Linux/macOS: no extension, shebang required
+# Protocol: reads JSON from stdin, writes JSON to stdout
+
+# Read stdin as string
+stdin=$(cat)
+
+# Parse JSON input (requires jq)
+event=$(echo "$stdin" | jq '.')
+
+# TODO: Implement trigger conditions: {{TRIGGER_CONDITIONS}}
+# Example: check tool name and input path using jq
+
+# Action: {{ACTION}}
+{{ACTION_CODE}}
+
+# Build output JSON
+echo '{
+  "cancel": {{CANCEL_BOOL}}
+  {{ERROR_MESSAGE_JSON}}
+  {{CONTEXT_MODIFICATION_JSON}}
+}'
+exit 0

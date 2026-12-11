@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cline Hook Input (stdin)",
+  "description": "JSON payload Cline sends to hook scripts on stdin. Base fields plus hook-type-specific fields.",
+  "type": "object",
+  "required": ["clineVersion", "hookName", "timestamp", "taskId", "workspaceRoots", "userId"],
+  "properties": {
+    "clineVersion": { "type": "string" },
+    "hookName": { "type": "string" },
+    "timestamp": { "type": "string" },
+    "taskId": { "type": "string" },
+    "workspaceRoots": { "type": "array", "items": { "type": "string" } },
+    "userId": { "type": "string" },
+    "tool_call": {
+      "type": "object",
+      "description": "Present for PreToolUse and PostToolUse hooks.",
+      "properties": {
+        "name": { "type": "string" },
+        "input": { "type": "object" }
+      }
+    },
+    "tool_result": {
+      "type": "object",
+      "description": "Present for PostToolUse hooks."
+    },
+    "prompt": { "type": "string", "description": "Present for UserPromptSubmit hooks." },
+    "attachments": { "type": "array", "description": "Present for UserPromptSubmit hooks." },
+    "taskMetadata": {
+      "type": "object",
+      "description": "Present for TaskStart, TaskResume, TaskCancel, TaskComplete hooks.",
+      "properties": {
+        "taskId": { "type": "string" },
+        "ulid": { "type": "string" },
+        "initialTask": { "type": "string" },
+        "result": { "type": "string" },
+        "completionStatus": { "type": "string" }
+      }
+    }
+  }
+}
