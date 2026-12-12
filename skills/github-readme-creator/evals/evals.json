@@ -1,0 +1,14 @@
+{
+  "skill_name": "github-readme-creator",
+  "should_trigger": [
+    "Write a README for this repository",
+    "Generate a README.md file",
+    "Create a GitHub README for my project"
+  ],
+  "should_not_trigger": [
+    "Write the CONTRIBUTING.md file",
+    "Create a full documentation site",
+    "Update the API reference docs"
+  ],
+  "evals": []
+}
