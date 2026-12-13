@@ -11,7 +11,7 @@ A collection of ready-to-use agent skills in the open SKILL.md format — copy a
 > [!NOTE]
 > New to skills? A **skill** is a contextual playbook — a folder with a `SKILL.md` (plus optional helpers) that your agent loads on demand: the frontmatter states when the skill should trigger, and the body is the procedure the agent follows.
 
-[What's inside](#whats-inside) · [Why trust these](#why-trust-these) · [How to use](#how-to-use)
+[What's inside](#-whats-inside) · [Why trust these](#-why-trust-these) · [How to use](#-how-to-use)
 
 ## ✨ Highlights
 
