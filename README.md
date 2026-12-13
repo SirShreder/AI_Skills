@@ -71,7 +71,8 @@ Every skill in this collection ships the same quality bar:
 
 3. **Ask your agent for something that matches the skill.** For example: *"Create a skill that formats my commit messages."* The `skill-creator` skill activates and walks you through the process.
 
-Validate any skill you copy before relying on it — every skill ships the scripts and evals to do so — and check your agent's documentation for how it discovers skills.
+> [!IMPORTANT]
+> Results depend on your agent and model. A skill is a procedure the agent follows — a stronger model executes it more faithfully (fewer skipped steps, fewer invented details), while the same skill can underperform elsewhere. Always check the output with the skill's bundled validation scripts — every skill ships them — and see your agent's documentation for how it discovers skills.
 
 **Requirements:** Python 3.x for the bundled helper scripts (standard library only, no packages to install); PowerShell 5.1+ for Windows hook scripts (built into Windows).
 
