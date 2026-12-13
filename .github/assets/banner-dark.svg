@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">AI_Skills — Ready-to-Use Agent Skills</title>
+  <desc id="banner-desc">GitHub Dark Cyber repository banner. An isometric AI microchip with an etched die label sits on stacked translucent plates; clean orthogonal PCB traces anchored at the midpoints of the platform's four sides route to a SKILL.md playbook module, an isometric guarded evals vault, and a terminal showing a live prompt that loads and validates SKILL.md.</desc>
+
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+
+    @keyframes dashFlow      { to { stroke-dashoffset: -48; } }
+    @keyframes dashFlowShort { to { stroke-dashoffset: -36; } }
+    @keyframes coreBreathe   { from { opacity: .55; } to { opacity: 1; } }
+    @keyframes dotPulse      { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
+    @keyframes cursorBlink   { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    /* slow, sparse data packets: one dash every 48px, ~6.4px/s */
+    .flow       { animation: dashFlow 7.5s linear infinite; }
+    .flow-b     { animation: dashFlow 7.5s linear infinite; animation-delay: -3.75s; }
+    .flow-short { animation: dashFlowShort 7.5s linear infinite; animation-delay: -2.5s; }
+    .breathe    { animation: coreBreathe 4.6s ease-in-out infinite alternate; }
+    .pulse-dot  { animation: dotPulse 3s ease-in-out infinite; }
+    .d1         { animation-delay: -1s; }
+    .d2         { animation-delay: -2s; }
+    .d3         { animation-delay: -.6s; }
+    .blink      { animation: cursorBlink 1.15s step-end infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-b, .flow-short, .breathe, .pulse-dot, .blink { animation: none; }
+    }
+  </style>
+
+  <defs>
+    <clipPath id="clipFrame"><rect x="0" y="0" width="1280" height="380" rx="12"/></clipPath>
+
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="translate(0.5 0.5)">
+      <path d="M32 0H0V32" fill="none" stroke="#21262D" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="gridFade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2E2E2E"/><stop offset=".5" stop-color="#666666"/><stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <mask id="gridMask"><rect width="1280" height="380" fill="url(#gridFade)"/></mask>
+
+    <radialGradient id="glowA" gradientUnits="userSpaceOnUse" cx="230" cy="120" r="380">
+      <stop offset="0" stop-color="#9D4EDD" stop-opacity=".16"/><stop offset="1" stop-color="#9D4EDD" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" gradientUnits="userSpaceOnUse" cx="1120" cy="350" r="340">
+      <stop offset="0" stop-color="#00F5D4" stop-opacity=".08"/><stop offset="1" stop-color="#00F5D4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="coreGlow" gradientUnits="userSpaceOnUse" cx="900" cy="200" r="130">
+      <stop offset="0" stop-color="#9D4EDD" stop-opacity=".4"/><stop offset=".6" stop-color="#9D4EDD" stop-opacity=".12"/><stop offset="1" stop-color="#00F5D4" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset=".78" stop-color="#9D4EDD"/><stop offset="1" stop-color="#00F5D4"/>
+    </linearGradient>
+    <linearGradient id="duo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9D4EDD"/><stop offset="1" stop-color="#00F5D4"/>
+    </linearGradient>
+    <linearGradient id="gradA" gradientUnits="userSpaceOnUse" x1="944" y1="156" x2="1050" y2="95">
+      <stop offset="0" stop-color="#9D4EDD"/><stop offset="1" stop-color="#00F5D4"/>
+    </linearGradient>
+    <linearGradient id="gradB" gradientUnits="userSpaceOnUse" x1="944" y1="200" x2="1050" y2="267">
+      <stop offset="0" stop-color="#9D4EDD"/><stop offset="1" stop-color="#00F5D4"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".06"/><stop offset=".55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9D4EDD" stop-opacity="0"/><stop offset=".3" stop-color="#9D4EDD" stop-opacity=".9"/><stop offset=".7" stop-color="#00F5D4" stop-opacity=".9"/><stop offset="1" stop-color="#00F5D4" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="f-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="f-lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity=".5"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#clipFrame)">
+    <!-- ambient background -->
+    <rect width="1280" height="380" fill="#0D1117"/>
+    <rect width="1280" height="380" fill="url(#grid)" mask="url(#gridMask)" opacity=".75"/>
+    <rect width="1280" height="380" fill="url(#glowA)"/>
+    <rect width="1280" height="380" fill="url(#glowB)"/>
+    <rect x="140" y="1.5" width="1000" height="1" fill="url(#edgeGrad)" opacity=".55"/>
+
+    <!-- blueprint decoration -->
+    <g stroke="#30363D" stroke-width="1.2" opacity=".9">
+      <path d="M695 56H705M700 51V61"/>
+      <path d="M1239 54H1249M1244 49V59"/>
+      <path d="M1239 342H1249M1244 337V347"/>
+    </g>
+    <g fill="#30363D">
+      <circle cx="958" cy="60" r="1.6"/><circle cx="1252" cy="210" r="1.6"/><circle cx="610" cy="208" r="1.6"/><circle cx="1004" cy="352" r="1.6"/>
+    </g>
+    <g fill="none" stroke="#30363D" stroke-width="1.2" opacity=".6">
+      <path d="M980 52H1150L1166 36H1236"/><circle cx="980" cy="52" r="2.5"/>
+      <path d="M1080 348H1200L1216 332V326"/><circle cx="1080" cy="348" r="2.5"/>
+    </g>
+
+    <!-- ================= RIGHT: isometric chip architecture ================= -->
+    <ellipse cx="900" cy="210" rx="125" ry="42" fill="url(#coreGlow)" filter="url(#f-blur)" class="breathe" opacity=".85"/>
+
+    <!-- stacked translucent base plates; top platform side midpoints:
+         upper-left (856,156) · upper-right (944,156)
+         lower-right (944,200) · lower-left (856,200) -->
+    <path d="M900 160L988 204L900 248L812 204Z" fill="#9D4EDD" fill-opacity=".08" stroke="#9D4EDD" stroke-opacity=".22"/>
+    <path d="M900 147L988 191L900 235L812 191Z" fill="#9D4EDD" fill-opacity=".13" stroke="#9D4EDD" stroke-opacity=".3"/>
+    <path d="M812 178L900 222L988 178L988 186L900 230L812 186Z" fill="#0D1117" stroke="#30363D"/>
+    <path d="M812 178L900 222L988 178L988 186L900 230L812 186Z" fill="#9D4EDD" opacity=".12"/>
+    <path d="M900 134L988 178L900 222L812 178Z" fill="#161B22" stroke="url(#duo)" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M900 134L988 178L900 222L812 178Z" fill="url(#glass)"/>
+    <path d="M900 143L970 178L900 213L830 178Z" fill="none" stroke="#30363D" stroke-width="1"/>
+    <path d="M830 178H970M900 143V213" stroke="#21262D" stroke-width="1"/>
+    <circle cx="970" cy="178" r="2" fill="#00F5D4" opacity=".5"/>
+    <circle cx="830" cy="178" r="2" fill="#00F5D4" opacity=".5"/>
+    <circle cx="900" cy="213" r="2" fill="#9D4EDD" opacity=".6"/>
+
+    <!-- PCB traces: pure orthogonal routing from each platform side midpoint.
+         Top-left uses sharp 90-degree angles going up. Others use rounded 90-degree corners. -->
+    <g fill="none" stroke-linecap="round" stroke-width="2" opacity=".3">
+      <path d="M856 156 H782 V98" stroke="#9D4EDD"/>
+      <path d="M944 156H962Q974 156 974 144V107Q974 95 986 95H1050" stroke="url(#gradA)"/>
+      <path d="M944 200H962Q974 200 974 212V255Q974 267 986 267H1050" stroke="url(#gradB)"/>
+      <path d="M856 200H794Q782 200 782 212V258" stroke="#00F5D4"/>
+    </g>
+    
+    <!-- sparse, slow-moving data packets -->
+    <g fill="none" stroke-linecap="round" stroke-width="2" stroke-dasharray="10 38">
+      <path class="flow" d="M856 156 H782 V98" stroke="#9D4EDD"/>
+      <path class="flow" d="M944 156H962Q974 156 974 144V107Q974 95 986 95H1050" stroke="url(#gradA)"/>
+      <path class="flow-b" d="M944 200H962Q974 200 974 212V255Q974 267 986 267H1050" stroke="url(#gradB)"/>
+    </g>
+    <path class="flow-short" d="M856 200H794Q782 200 782 212V258" fill="none" stroke="#00F5D4" stroke-width="2" stroke-linecap="round" stroke-dasharray="8 28"/>
+
+    <!-- via nodes + floating data sparks -->
+    <g fill="#0D1117" stroke-width="1.5">
+      <circle cx="974" cy="126" r="3" stroke="#00F5D4"/>
+      <circle cx="974" cy="236" r="3" stroke="#9D4EDD"/>
+      <circle cx="816" cy="156" r="2.5" stroke="#9D4EDD"/>
+      <circle cx="782" cy="230" r="2.5" stroke="#00F5D4"/>
+    </g>
+    <path d="M782 92L788 98L782 104L776 98Z" fill="#0D1117" stroke="#9D4EDD" stroke-width="1.2" opacity=".85"/>
+    <circle cx="988" cy="110" r="2" fill="#00F5D4" class="pulse-dot"/>
+    <circle cx="1024" cy="88" r="1.8" fill="#00F5D4" class="pulse-dot d1"/>
+    <circle cx="988" cy="240" r="2" fill="#9D4EDD" class="pulse-dot d2"/>
+    <circle cx="1020" cy="274" r="1.8" fill="#9D4EDD" class="pulse-dot d1"/>
+    <circle cx="800" cy="212" r="2" fill="#00F5D4" class="pulse-dot d3"/>
+    <circle cx="818" cy="146" r="1.8" fill="#9D4EDD" class="pulse-dot d2"/>
+
+    <!-- solder anchors at the four platform side midpoints -->
+    <g fill="#0D1117" stroke-width="1.5">
+      <circle cx="856" cy="156" r="3" stroke="#9D4EDD"/>
+      <circle cx="944" cy="156" r="3" stroke="#00F5D4"/>
+      <circle cx="944" cy="200" r="3" stroke="#9D4EDD"/>
+      <circle cx="856" cy="200" r="3" stroke="#00F5D4"/>
+    </g>
+
+    <!-- chip pins -->
+    <g stroke="#00F5D4" stroke-width="1.6" stroke-linecap="round" opacity=".8">
+      <path d="M872 157L862 152M880 153L870 148M888 149L878 144"/>
+      <path d="M912 149L922 144M920 153L930 148M928 157L938 152"/>
+    </g>
+    <g stroke="#9D4EDD" stroke-width="1.6" stroke-linecap="round">
+      <path d="M872 175L862 180M880 179L870 184M888 183L878 188"/>
+      <path d="M912 183L922 188M920 179L930 184M928 175L938 180"/>
+    </g>
+
+    <!-- raised 3D processor die, label etched onto the isometric top face -->
+    <g filter="url(#f-lift)">
+      <path d="M866 160L900 177L900 189L866 172Z" fill="#161B22"/>
+      <path d="M866 160L900 177L900 189L866 172Z" fill="#9D4EDD" opacity=".32" stroke="#9D4EDD" stroke-opacity=".7" stroke-width="1"/>
+      <path d="M900 177L934 160L934 172L900 189Z" fill="#161B22"/>
+      <path d="M900 177L934 160L934 172L900 189Z" fill="#00F5D4" opacity=".18" stroke="#00F5D4" stroke-opacity=".6" stroke-width="1"/>
+      <path d="M900 143L934 160L900 177L866 160Z" fill="#161B22"/>
+      <path d="M900 143L934 160L900 177L866 160Z" fill="url(#duo)" opacity=".55" stroke="url(#duo)" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M900 143L866 160L900 177Z" fill="#FFFFFF" opacity=".06"/>
+      <g transform="matrix(1 0.5 -1 0.5 900 160)">
+        <path d="M-9.5 -9.5H9.5V9.5H-9.5Z" fill="none" stroke="#00F5D4" stroke-opacity=".35" stroke-width="1"/>
+        <circle cx="-13" cy="-13" r="1.7" fill="#00F5D4" opacity=".85"/>
+        <text x="0.8" y="5.8" text-anchor="middle" font-size="14" font-weight="800" letter-spacing="1" fill="#0D1117" opacity=".55">AI</text>
+        <text x="0" y="5" text-anchor="middle" font-size="14" font-weight="800" letter-spacing="1" fill="#FFFFFF" opacity=".95">AI</text>
+      </g>
+    </g>
+
+    <!-- module block: SKILL.md -->
+    <rect x="1055" y="70" width="190" height="62" rx="10" fill="#0D1117" stroke="#30363D" stroke-opacity=".8"/>
+    <g filter="url(#f-lift)"><rect x="1050" y="64" width="190" height="62" rx="10" fill="#161B22" stroke="#30363D"/></g>
+    <rect x="1050" y="64" width="190" height="62" rx="10" fill="url(#glass)"/>
+    <rect x="1060" y="76" width="3.5" height="38" rx="1.75" fill="#00F5D4"/>
+    <g transform="translate(1076 84)" stroke-linejoin="round">
+      <path d="M11 0L22 6L11 12L0 6Z" fill="#00F5D4" fill-opacity=".15" stroke="#00F5D4" stroke-width="1.5"/>
+      <path d="M0 11L11 17L22 11" fill="none" stroke="#00F5D4" stroke-width="1.5" opacity=".7"/>
+      <path d="M0 16L11 22L22 16" fill="none" stroke="#00F5D4" stroke-width="1.5" opacity=".45"/>
+    </g>
+    <text x="1226" y="80" text-anchor="end" class="mono" font-size="9.5" letter-spacing="1" fill="#8B949E">PLAYBOOK</text>
+    <text x="1112" y="97" class="mono" font-size="15" font-weight="700" fill="#FFFFFF">SKILL.md</text>
+    <text x="1112" y="114" font-size="10.5" fill="#8B949E">portable instructions</text>
+
+    <!-- module block: evals/ — isometric guarded vault -->
+    <rect x="1055" y="242" width="190" height="62" rx="10" fill="#0D1117" stroke="#30363D" stroke-opacity=".8"/>
+    <g filter="url(#f-lift)"><rect x="1050" y="236" width="190" height="62" rx="10" fill="#161B22" stroke="#30363D"/></g>
+    <rect x="1050" y="236" width="190" height="62" rx="10" fill="url(#glass)"/>
+    <rect x="1060" y="248" width="3.5" height="38" rx="1.75" fill="#9D4EDD"/>
+    <g transform="translate(1074 247)">
+      <path d="M15 14L31 22L15 30L-1 22Z" fill="none" stroke="#9D4EDD" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g fill="#9D4EDD" opacity=".7">
+        <circle cx="15" cy="14" r="1.3"/><circle cx="31" cy="22" r="1.3"/><circle cx="15" cy="30" r="1.3"/><circle cx="-1" cy="22" r="1.3"/>
+      </g>
+      <path d="M5 11L15 16L15 27L5 22Z" fill="#0D1117" stroke="#9D4EDD" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M5 11L15 16L15 27L5 22Z" fill="#9D4EDD" opacity=".14"/>
+      <path d="M15 16L25 11L25 22L15 27Z" fill="#0D1117" stroke="#9D4EDD" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M15 16L25 11L25 22L15 27Z" fill="#9D4EDD" opacity=".05"/>
+      <path d="M15 6L25 11L15 16L5 11Z" fill="#9D4EDD" fill-opacity=".22" stroke="#9D4EDD" stroke-width="1.5" stroke-linejoin="round"/>
+      <g transform="matrix(1 0.5 -1 0.5 15 11)">
+        <path d="M-3.4 0.4L-1.1 2.8L3.6 -2.8" fill="none" stroke="#3FB950" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </g>
+    <circle cx="1179" cy="248.5" r="2.5" fill="#3FB950" class="pulse-dot d1"/>
+    <text x="1226" y="252" text-anchor="end" class="mono" font-size="9.5" letter-spacing="1" fill="#3FB950">PASSED</text>
+    <text x="1112" y="269" class="mono" font-size="15" font-weight="700" fill="#FFFFFF">evals/</text>
+    <text x="1112" y="286" font-size="10.5" fill="#8B949E">test suite</text>
+
+    <!-- command-line terminal window -->
+    <g filter="url(#f-lift)"><rect x="612" y="258" width="340" height="90" rx="10" fill="#161B22" stroke="#30363D"/></g>
+    <rect x="612" y="258" width="340" height="90" rx="10" fill="url(#glass)"/>
+    <circle cx="630" cy="271" r="4" fill="#FF5F56"/>
+    <circle cx="644" cy="271" r="4" fill="#FFBD2E"/>
+    <circle cx="658" cy="271" r="4" fill="#27C93F"/>
+    <text x="782" y="274.5" text-anchor="middle" class="mono" font-size="10.5" fill="#8B949E">agent · skill session</text>
+    <circle cx="899" cy="271" r="2.5" fill="#3FB950" class="pulse-dot"/>
+    <text x="936" y="274.5" text-anchor="end" class="mono" font-size="9.5" letter-spacing="1" fill="#3FB950">LIVE</text>
+    <path d="M612 284H952" stroke="#30363D" stroke-width="1"/>
+    <text x="628" y="306" class="mono" font-size="11"><tspan fill="#9D4EDD">&gt;</tspan><tspan fill="#FFFFFF"> prompt: "Create a skill for commit messages"</tspan></text>
+    <text x="628" y="328" class="mono" font-size="11" fill="#00F5D4">✓ SKILL.md loaded &amp; validated</text>
+    <rect x="828" y="318.5" width="6.5" height="13" fill="#00F5D4" class="blink d3"/>
+    <text x="936" y="328" text-anchor="end" class="mono" font-size="10.5" fill="#3FB950">exit 0</text>
+
+    <!-- connection pads on card edges (terminal pad at top-edge midpoint) -->
+    <g fill="#0D1117" stroke-width="1.5">
+      <circle cx="1050" cy="95" r="3.4" stroke="#00F5D4"/>
+      <circle cx="1050" cy="267" r="3.4" stroke="#9D4EDD"/>
+      <circle cx="782" cy="258" r="3.4" stroke="#00F5D4"/>
+    </g>
+
+    <!-- ================= LEFT: typography ================= -->
+    <circle cx="94" cy="78" r="4" fill="#3FB950"/>
+    <circle cx="94" cy="78" r="7.5" fill="none" stroke="#3FB950" stroke-width="1.2" class="pulse-dot d2"/>
+    <text x="110" y="82" class="mono" font-size="11.5" letter-spacing="3" fill="#8B949E">OPEN SKILL.MD COLLECTION</text>
+
+    <text x="90" y="165" font-size="84" font-weight="800" letter-spacing="-2" fill="url(#titleGrad)" filter="url(#f-blur)" opacity=".5">AI_Skills</text>
+    <text x="90" y="165" font-size="84" font-weight="800" letter-spacing="-2" fill="url(#titleGrad)">AI_Skills</text>
+
+    <text x="244" y="212" text-anchor="middle" font-size="19" font-weight="500" letter-spacing=".2" fill="#8B949E">Ready-to-Use Agent Skills</text>
+
+    <!-- pills: content centered on pill midline (y=250) -->
+    <rect x="90" y="235" width="128" height="30" rx="15" fill="#161B22" stroke="#00F5D4" stroke-opacity=".55"/>
+    <path transform="translate(109.5 243.2) scale(.85)" d="M7.4 0L0 9.2H4.8L3.6 16L11.8 6.6H6.6Z" fill="#00F5D4"/>
+    <text x="163" y="254" text-anchor="middle" font-size="12" font-weight="600" letter-spacing=".2" fill="#FFFFFF">Plug-and-Play</text>
+
+    <rect x="230" y="235" width="136" height="30" rx="15" fill="#161B22" stroke="#9D4EDD" stroke-opacity=".6"/>
+    <g transform="translate(246.5 243.5) scale(.85)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 0L13.5 2.5V7.2C13.5 11 10.9 13.9 7 15C3.1 13.9 0.5 11 0.5 7.2V2.5Z" stroke="#9D4EDD" stroke-width="1.5"/>
+      <path d="M4.1 7.3L6.3 9.5L10 5.4" stroke="#3FB950" stroke-width="1.5"/>
+    </g>
+    <text x="308" y="254" text-anchor="middle" font-size="12" font-weight="600" letter-spacing=".2" fill="#FFFFFF">Evidence-Gated</text>
+
+    <rect x="378" y="235" width="118" height="30" rx="15" fill="#161B22" stroke="url(#duo)" stroke-opacity=".65"/>
+    <g transform="translate(392 244) scale(.85)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.6 0.8L0.8 7L4.6 13.2" stroke="#9D4EDD" stroke-width="1.7"/>
+      <path d="M10.4 0.8L14.2 7L10.4 13.2" stroke="#00F5D4" stroke-width="1.7"/>
+      <path d="M8.7 0.2L6.3 13.8" stroke="#FFFFFF" stroke-width="1.4" opacity=".75"/>
+    </g>
+    <text x="447" y="254" text-anchor="middle" font-size="12" font-weight="600" letter-spacing=".2" fill="#FFFFFF">Open Format</text>
+
+    <!-- validate command line -->
+    <text x="90" y="330" class="mono" font-size="13"><tspan fill="#00F5D4">$</tspan><tspan fill="#8B949E"> skills validate --strict</tspan></text>
+    <path d="M304 325.5L308 329.5L315 322.5" fill="none" stroke="#3FB950" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="322" y="330" class="mono" font-size="13" fill="#3FB950">148/148 passed</text>
+    <rect x="439" y="319" width="7" height="14" fill="#00F5D4" class="blink"/>
+  </g>
+
+  <!-- 1px frame -->
+  <rect x="0.5" y="0.5" width="1279" height="379" rx="12" fill="none" stroke="#30363D" stroke-width="1"/>
+</svg>
