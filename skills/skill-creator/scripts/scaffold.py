@@ -1,22 +1,79 @@
 #!/usr/bin/env python3
-"""Scaffold a new Cline skill directory."""
+"""Scaffold a new Cline skill directory.
+
+A Cline skill is a directory that contains a required SKILL.md plus optional
+docs/, scripts/ and templates/ subdirectories. This script creates that
+skeleton from templates/SKILL.md.tmpl and then runs validate.py on it.
+
+Workflow:
+    1. Validate --name and --description before touching the disk, so bad
+       input fails fast without invoking the validator.
+    2. Read templates/SKILL.md.tmpl and confirm it holds all three
+       placeholders (SKILL_NAME, SKILL_TITLE, SKILL_DESCRIPTION).
+    3. Refuse to overwrite an existing target unless --force is given.
+    4. Build the skill in a hidden staging directory and swap it into place.
+    5. Run validate.py with "--stage scaffold" and report its verdict.
+
+Architecture decisions made during design:
+    * The script writes only SKILL.md and the optional directories the
+      caller asked for. It never creates evals/. The calling agent owns that
+      directory because only it knows the manifest contents.
+    * --skills-root is required and has no default, and there is no --scope
+      option. A fallback location would be a second source of truth for the
+      write path and could silently write somewhere the caller did not mean.
+    * The name and description rules intentionally duplicate validate.py
+      (name rules and Group B). Changing one copy means changing the other.
+    * With --force, the new skill is built next to the old one and swapped
+      in only once complete, so a failed write never destroys the old copy.
+    * Placeholders are substituted in a single pass, so a description that
+      contains a literal placeholder string is left alone.
+    * argparse usage errors exit 1 (not argparse's default 2), so exit code
+      2 always means "target directory already exists".
+
+Exit codes:
+    0  success (validator passed, was skipped, or was not found)
+    1  invalid input or a filesystem error
+    2  target directory already exists and --force was not given
+    3  template unreadable or missing a placeholder
+    4  validator ran and exited non-zero
+
+Requires Python 3.12 or newer (Path.exists(follow_symlinks=...)); written
+to run unchanged on 3.14.
+"""
 
 import argparse
 import re
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
-EXIT_OK = 0
-EXIT_INVALID = 1
-EXIT_EXISTS = 2
-EXIT_TEMPLATE = 3
-EXIT_VALIDATOR = 4
+# Process exit codes. Kept as named constants because callers (agents)
+# branch on them; see the module docstring for their meanings.
+EXIT_OK = 0  # success, or validator skipped/not found
+EXIT_INVALID = 1  # bad name/description, usage error, filesystem error
+EXIT_EXISTS = 2  # target exists and --force was not given
+EXIT_TEMPLATE = 3  # template unreadable or missing a placeholder
+EXIT_VALIDATOR = 4  # validator ran and exited non-zero
 
+# Placeholder tokens that SKILL.md.tmpl must contain, in the order they are
+# reported when missing. Format: literal "{{NAME}}" strings.
 PLACEHOLDERS = ("{{SKILL_NAME}}", "{{SKILL_TITLE}}", "{{SKILL_DESCRIPTION}}")
+
+# Matches any one placeholder token. Used for a single-pass substitution so
+# that substituted text is never rescanned (a description may legitimately
+# contain "{{SKILL_NAME}}"), and to find which placeholders a template has.
 PLACEHOLDER_RE = re.compile(r"\{\{SKILL_(?:NAME|TITLE|DESCRIPTION)\}\}")
+
+# Characters allowed in a skill name: lowercase ASCII letters, digits and
+# hyphens. Applied with fullmatch(); an anchored "^...$" pattern would let a
+# name with a trailing newline slip through. Hyphen placement and length are
+# checked separately so every failed rule can be reported at once.
 NAME_RE = re.compile(r"[a-z0-9-]+")
+
+# Optional subdirectories: (argparse attribute, directory name). Only the
+# ones the caller requested are created; evals/ is deliberately absent.
 OPTIONAL_DIRS = (
     ("with_docs", "docs"),
     ("with_scripts", "scripts"),
@@ -24,20 +81,78 @@ OPTIONAL_DIRS = (
 )
 
 
+class ArgParser(argparse.ArgumentParser):
+    """Argument parser whose usage errors exit with EXIT_INVALID.
+
+    argparse exits with status 2 by default, which would collide with
+    EXIT_EXISTS. The message text stays the standard argparse wording.
+    """
+
+    def error(self, message):
+        """Print usage and the standard error line, then exit with 1.
+
+        Args:
+            message: Description of the usage problem from argparse.
+
+        Side effects:
+            Writes to stderr and terminates the process via sys.exit().
+        """
+        self.print_usage(sys.stderr)
+        sys.stderr.write(f"{self.prog}: error: {message}\n")
+        sys.exit(EXIT_INVALID)
+
+
 def err(msg):
+    """Write one error line to stderr.
+
+    Args:
+        msg: Message text without a prefix.
+
+    Side effects:
+        Writes "error: <msg>" to stderr; the prefix lets callers grep.
+    """
     sys.stderr.write(f"error: {msg}\n")
 
 
 def resolve_path(value):
+    """Expand "~" and resolve a path to an absolute one.
+
+    Args:
+        value: A path string or Path.
+
+    Returns:
+        The absolute, resolved Path. All paths shown to the user go through
+        this so they are absolute.
+    """
     return Path(value).expanduser().resolve()
 
 
 def path_exists(path):
+    """Report whether anything exists at a path, including a broken symlink.
+
+    Args:
+        path: The Path to test.
+
+    Returns:
+        True if the path exists or is a symlink, even a dangling one.
+    """
     return path.exists(follow_symlinks=False)
 
 
 def validate_name(name):
+    """Check a skill name against every naming rule.
+
+    Duplicates the name rules in validate.py (A3 and A4); keep both in sync.
+
+    Args:
+        name: The proposed skill name.
+
+    Returns:
+        A list of human-readable problems, empty if the name is valid. All
+        failed rules are reported together so the caller can fix them at once.
+    """
     problems = []
+    # fullmatch, not match: "abc\n" must be rejected.
     if not NAME_RE.fullmatch(name):
         problems.append(
             "name must contain only lowercase ASCII letters, digits, and hyphens"
@@ -54,6 +169,17 @@ def validate_name(name):
 
 
 def validate_description(desc):
+    """Check a skill description against every description rule.
+
+    Duplicates validate.py Group B on purpose, so this script can fail fast
+    without invoking the validator on invalid input.
+
+    Args:
+        desc: The proposed description text.
+
+    Returns:
+        A list of human-readable problems, empty if the description is valid.
+    """
     problems = []
     if not 1 <= len(desc.strip()) <= 1024:
         problems.append(
@@ -70,45 +196,163 @@ def validate_description(desc):
 
 
 def derive_title(name):
+    """Build a human-readable title from a skill name.
+
+    Args:
+        name: A kebab-case skill name, e.g. "docker-healthcheck".
+
+    Returns:
+        The name split on hyphens, each word capitalised, joined by spaces,
+        e.g. "Docker Healthcheck".
+    """
     return " ".join(w[:1].upper() + w[1:] for w in name.split("-") if w)
 
 
 def missing_placeholders(template):
+    """List the required placeholders absent from a template.
+
+    Args:
+        template: The template text.
+
+    Returns:
+        The missing placeholders, in PLACEHOLDERS order. The check looks at
+        the template only; substituted output is never scanned, because a
+        description may legitimately contain a placeholder string.
+    """
     found = set(PLACEHOLDER_RE.findall(template))
     return [ph for ph in PLACEHOLDERS if ph not in found]
 
 
 def render_skill_md(template, name, title, description):
+    """Substitute name, title and description into the template.
+
+    Args:
+        template: Template text containing all three placeholders.
+        name: The skill name.
+        title: The human-readable title.
+        description: The raw description text.
+
+    Returns:
+        The finished SKILL.md text, newline-terminated.
+    """
+    # Normalise CRLF/CR first so the YAML stays valid on every platform.
     desc = description.replace("\r\n", "\n").replace("\r", "\n")
+    # Indent continuation lines so they stay inside the folded scalar
+    # ("description: >-") used by the template.
     desc = desc.strip().replace("\n", "\n  ")
     values = {
         "{{SKILL_NAME}}": name,
         "{{SKILL_TITLE}}": title,
         "{{SKILL_DESCRIPTION}}": desc,
     }
+    # Single pass: inserted text is never rescanned for placeholders.
     content = PLACEHOLDER_RE.sub(lambda m: values[m.group(0)], template)
     return content if content.endswith("\n") else content + "\n"
 
 
+def remove_path(path):
+    """Delete a directory tree, file or symlink.
+
+    Args:
+        path: The Path to remove.
+
+    Raises:
+        OSError: If the removal fails.
+
+    Side effects:
+        Deletes the path from disk. A symlink is unlinked, never followed.
+    """
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
 def write_skeleton(target, content, optional_dirs):
-    if path_exists(target):
-        if target.is_dir() and not target.is_symlink():
-            shutil.rmtree(target)
-        else:
-            target.unlink()
-    target.mkdir(parents=True)
-    (target / "SKILL.md").write_text(content, encoding="utf-8", newline="\n")
-    for d in optional_dirs:
-        (target / d).mkdir()
+    """Build the skill in a staging directory, then swap it into place.
+
+    The previous target (with --force) is only removed after the new one is
+    complete, so a failed write leaves the old directory untouched.
+
+    Args:
+        target: Final skill directory path.
+        content: SKILL.md text to write.
+        optional_dirs: Names of the optional subdirectories to create.
+
+    Raises:
+        OSError: If any filesystem step fails. The old target is restored
+            and the staging directory is removed first.
+
+    Side effects:
+        Creates the skills root if needed, then the skill directory. Hidden
+        ".<name>.new-*" and ".<name>.old-*" siblings exist only transiently.
+        Never creates evals/.
+    """
+    parent = target.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    # mkdir (not mkdtemp) so permissions follow the umask like any other
+    # directory; mkdtemp would leave the skill at mode 0700.
+    token = uuid.uuid4().hex[:8]
+    staging = parent / f".{target.name}.new-{token}"
+    backup = parent / f".{target.name}.old-{token}"
+    try:
+        staging.mkdir()
+        (staging / "SKILL.md").write_text(content, encoding="utf-8", newline="\n")
+        for d in optional_dirs:
+            (staging / d).mkdir()
+        replaced = path_exists(target)
+        if replaced:
+            target.rename(backup)
+        try:
+            staging.rename(target)
+        except OSError:
+            # Put the old copy back so a failed swap loses nothing.
+            if replaced:
+                backup.rename(target)
+            raise
+        if replaced:
+            try:
+                remove_path(backup)
+            except OSError as e:
+                sys.stderr.write(f"warning: could not remove previous copy {backup}: {e}\n")
+    finally:
+        # Clean up the staging directory on any failure path.
+        if path_exists(staging):
+            remove_path(staging)
 
 
 def forward(stream, text, prefix):
+    """Copy captured child output to a stream, prefixing every line.
+
+    Args:
+        stream: Destination text stream (sys.stdout or sys.stderr).
+        text: Captured output; may be empty.
+        prefix: String put in front of each line.
+
+    Side effects:
+        Writes to and flushes the stream. Output is not parsed.
+    """
     for line in text.splitlines():
         stream.write(f"{prefix}{line}\n")
     stream.flush()
 
 
 def run_validator(validator, target):
+    """Run validate.py on the new skill and translate its result.
+
+    Args:
+        validator: Path to validate.py.
+        target: Path of the skill directory to validate.
+
+    Returns:
+        EXIT_OK if the validator exited 0, otherwise EXIT_VALIDATOR (also
+        used when the validator could not be started).
+
+    Side effects:
+        Runs a subprocess with the current interpreter (sys.executable, so
+        both scripts share one Python), forwards its stdout and stderr with a
+        "[validate] " prefix, and prints "Validator result: pass|fail".
+    """
     try:
         proc = subprocess.run(
             [sys.executable, validator, "--path", target, "--stage", "scaffold"],
@@ -130,7 +374,14 @@ def run_validator(validator, target):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(description="Create a new Cline skill skeleton.")
+    """Create the command-line parser.
+
+    Returns:
+        An ArgParser. --skills-root is required with no default and there
+        is no --scope option; both were removed so the caller always names
+        the write location explicitly.
+    """
+    p = ArgParser(description="Create a new Cline skill skeleton.")
     p.add_argument("--name", required=True)
     p.add_argument("--description", required=True)
     p.add_argument("--with-docs", action="store_true")
@@ -146,9 +397,22 @@ def build_parser():
 
 
 def main(argv=None):
+    """Run the scaffold workflow.
+
+    Args:
+        argv: Argument list for testing; defaults to sys.argv[1:].
+
+    Returns:
+        The process exit code (see the module docstring).
+
+    Side effects:
+        Creates the skill directory, prints the success report to stdout and
+        errors to stderr, and may run the validator subprocess.
+    """
     args = build_parser().parse_args(argv)
     script_dir = Path(__file__).resolve().parent
 
+    # Validate before any write so invalid input never touches the disk.
     problems = validate_name(args.name) + validate_description(args.description)
     if problems:
         for prob in problems:
@@ -187,6 +451,7 @@ def main(argv=None):
         err(f"filesystem operation failed: {e}")
         return EXIT_INVALID
 
+    # The report must not mention evals/: the caller creates it.
     out = sys.stdout
     out.write(f"Created skill '{args.name}' at {target}\n")
     out.write("Wrote SKILL.md\n")
@@ -198,6 +463,8 @@ def main(argv=None):
         out.write("Validator: skipped (--no-validator)\n")
         return EXIT_OK
 
+    # A missing validator is a warning, not a failure: the script may run
+    # outside the skill-creator tree.
     if not validator.is_file():
         sys.stderr.write(f"validator not found at {validator}; skipping\n")
         return EXIT_OK

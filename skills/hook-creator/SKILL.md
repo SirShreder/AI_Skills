@@ -1,7 +1,7 @@
 ---
 name: hook-creator
 description: >-
-  Use when the user wants to create a new Cline hook as an executable script with JSON stdin/stdout protocol for Windows VS Code (.ps1) or Linux/macOS (extensionless with shebang). **MUST NOT** be used for creating Cline skills, general automation scripts without hook lifecycle events, or non-hook scripting tasks.
+  Use when the user wants to create a new Cline hook as an executable script with JSON stdin/stdout protocol for Windows VS Code (.ps1) or Linux/macOS (extensionless with shebang). Do not use for creating Cline skills, general automation scripts without hook lifecycle events, or non-hook scripting tasks.
 ---
 
 # Hook Creator

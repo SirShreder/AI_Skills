@@ -10,5 +10,31 @@
     "Create a full documentation site",
     "Update the API reference docs"
   ],
-  "evals": []
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a README for this repository",
+      "assertions": [
+        { "id": 1, "type": "contains_any", "value": ["Quick Start", "Installation", "Usage", "How to Use"] },
+        { "id": 2, "type": "contains", "value": "# " }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Generate a README.md file",
+      "assertions": [
+        { "id": 1, "type": "contains_any", "value": ["Quick Start", "Installation", "Usage", "How to Use"] },
+        { "id": 2, "type": "not_contains", "value": "PLACEHOLDER" },
+        { "id": 3, "type": "not_contains", "value": "Lorem ipsum" }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Create a GitHub README for my project",
+      "assertions": [
+        { "id": 1, "type": "contains", "value": "# " },
+        { "id": 2, "type": "contains_any", "value": ["Installation", "Quick Start", "Usage", "How to Use"] }
+      ]
+    }
+  ]
 }

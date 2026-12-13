@@ -4,17 +4,36 @@
 
 {{BADGES}}
 
+<!-- Routing Bar — a single navigation line placed after the badges,
+     before the first section:
+     Quick Start · Documentation · Build from Source · Contributing -->
+
+<!-- Adaptive template: keep only sections the repository supports; omit
+     any section the repo does not back with evidence. Choose ONE start
+     path: "Quick Start (End Users)" + "Build from Source / Development"
+     for installable software, OR "How to Use / Integration" for no-build
+     repositories (templates, configs, scripts, prompts). Shape varies by
+     archetype — see docs/archetypes.md for the per-archetype section set
+     and order. -->
+
 ## Highlights
 
 {{HIGHLIGHTS}}
 
-## Quick Install
-
-{{QUICK_INSTALL}}
-
-## Quick Start
+## Quick Start (End Users)
 
 {{QUICK_START}}
+
+## Build from Source / Development
+
+{{BUILD_FROM_SOURCE}}
+
+<!-- ↑ Installable path. For no-build repositories, replace both sections
+     above with the single section below and omit all build/package steps.
+## How to Use / Integration
+
+{{HOW_TO_USE}}
+-->
 
 ## Usage
 
@@ -22,7 +41,15 @@
 
 ## Configuration
 
-{{CONFIGURATION}}
+<!-- Only if the repo has config files, environment variables, or a schema.
+     Use exactly this header format. -->
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| {{VARIABLE}} | {{REQUIRED}} | {{DEFAULT}} | {{DESCRIPTION}} |
+
+<!-- Only if the repo is a multi-component service, API, or pipeline: add a
+     fenced ```mermaid block whose first line starts with `flowchart` or
+     `sequenceDiagram`. -->
 
 ## Contributing
 
@@ -32,6 +59,8 @@
 
 {{LICENSE}}
 
+<!-- Only if the repo links to issues, discussions, or chat.
 ## Community & Support
 
 {{COMMUNITY}}
+-->

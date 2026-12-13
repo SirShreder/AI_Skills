@@ -1,12 +1,12 @@
 ---
 name: skill-creator
 description: >
-  Use when the user wants to create, scaffold, validate, test, or refine a Cline skill (a directory containing SKILL.md and optional docs/, templates/, or scripts/ directories). This skill runs a guided interview to extract trigger conditions and procedural steps, scaffolds the required structure, performs static and behavioral validation, and iterates on trigger accuracy and output fidelity. **MUST NOT** be used for writing .clinerules files, general-purpose prompting, or modifying Cline itself.
+  Use when the user wants to create, scaffold, validate, test, or refine an agent skill in the open SKILL.md format (a directory containing SKILL.md and optional docs/, templates/, or scripts/ directories). This skill runs a guided interview to extract trigger conditions and procedural steps, scaffolds the required structure, performs static and behavioral validation, and iterates on trigger accuracy and output fidelity. Do not use for writing .clinerules files, general-purpose prompting, or modifying an agent itself.
 ---
 
 # Skill Creator
 
-A skill is a contextual playbook that Cline loads on demand.
+A skill is a contextual playbook that the agent loads on demand.
 
 - It consists of a `SKILL.md` file (required) and optional `docs/`, `templates/`, and `scripts/` directories.
 - This skill helps the user produce a *correct*, *discoverable*, and *behaviorally effective* skill through a repeatable loop.
@@ -59,7 +59,7 @@ The memory bank is the primary source. Two files usually carry the relevant fact
 - **`memory-bank/progress.md`, section `## What Works`** — the preferred source, because that section records stable facts about the workspace.
 - **`memory-bank/activeContext.md`** — scan the whole file, but weight it lower: it is updated frequently, so a root mentioned there is more likely a transient note than a stable convention.
 
-Look for an **install root** (the directory Cline discovers skills from, such as `.agents/skills/`) and a **staging root** (where generated skills are delivered uninstalled, such as `skills/`).
+Look for an **install root** (the directory the agent discovers skills from, such as `.agents/skills/`) and a **staging root** (where generated skills are delivered uninstalled, such as `skills/`).
 
 - Extract the values as written.
 - Do not expect a particular format.
@@ -80,7 +80,7 @@ If the memory bank does not declare one or both roots, **MUST** ask directly.
 
 Propose these defaults to make confirmation cheap:
 
-- **Install root:** `.agents/skills/` (the workspace convention visible in `progress.md`, if present) or `.cline/skills/` (Cline's historical default).
+- **Install root:** `.agents/skills/` (the workspace convention visible in `progress.md`, if present) or the agent's documented default skill directory.
 - **Staging root:** `./skills/` (the convention used by this workspace).
 
 Present the proposal, ask the user to confirm or override, and record the result as described below. If a proposed root does not exist on disk, ask before creating it.
@@ -102,7 +102,7 @@ If both roots contain a directory with the chosen name, **MUST** ask which one t
 ### Required outputs of the interview
 
 - **Skill name** — kebab-case, 1–64 chars; **MUST** exactly match the directory name.
-- **Trigger conditions** — populate the `description` field. This is the most critical output: it determines whether Cline ever loads the skill.
+- **Trigger conditions** — populate the `description` field. This is the most critical output: it determines whether the agent ever loads the skill.
 - **Procedural steps** — populate the `SKILL.md` body. These **MUST** come from the user or an authoritative source, never from assumptions.
 - **Optional-resource decision** — from the user's answer to Question 5, record for each of `docs/`, `templates/`, `scripts/` whether it is included or excluded, with a one-sentence justification taken from that answer. **MUST** exclude by default; **MUST** include only when the user named a concrete need.
 - **Draft eval manifest content**:
@@ -119,7 +119,7 @@ If both roots contain a directory with the chosen name, **MUST** ask which one t
 ### Questions to ask, in order
 
 1. **Problem and audience.** What specific problem should the skill solve, and who is the target user (beginner, advanced, expert)?
-2. **Trigger phrasing.** When should Cline load this skill? Ask for 3–5 example user requests that *should* trigger it, and 2–3 that *should not* (near-misses from adjacent tools or skills).
+2. **Trigger phrasing.** When should the agent load this skill? Ask for 3–5 example user requests that *should* trigger it, and 2–3 that *should not* (near-misses from adjacent tools or skills).
 3. **Steps.** Ask the user to describe the workflow once end-to-end, then confirm the order of steps.
 4. **Prerequisites and dependencies.** Does the skill require MCP servers, CLIs, packages, or network access? If yes, note them; the user is responsible for the runtime.
 5. **Optional resources.** Does the workflow need reference material too detailed for `SKILL.md` (`docs/`), file-shaped outputs (`templates/`), or executable logic that prose cannot reproduce reliably (`scripts/`)?
@@ -256,6 +256,8 @@ When an assertion uses `file_reference`, choose the value by location:
 
 For each fidelity eval, run the prompt twice in subagents: once with the skill installed, once without (or against a snapshot of the previous version if improving an existing skill). Score the assertions programmatically.
 
+Definition: the file recorded as `with_skill.txt` is the skill's output artifact itself (for example, the README draft for a README skill), not the conversation transcript or the skill's summary report — `contains`, `not_contains`, and `regex` assertions score that artifact only.
+
 ### 4c. Compute the gate metrics
 
 - **Trigger accuracy** — `hits / (hits + misses)` across both trigger classes; gate is ≥ 80% on the **held-out** set.
@@ -336,7 +338,7 @@ The session ends with the skill on disk at `<final_location>`:
     ├── scripts/     (only if justified)
     └── templates/   (only if justified)
 
-For a **creation session**, `<final_location>` is `<staging_root>/<name>/` (for this workspace: `./skills/<name>/`). The skill is now **uninstalled** — Cline will not discover it until the user installs it. This is deliberate and matches the workspace convention.
+For a **creation session**, `<final_location>` is `<staging_root>/<name>/` (for this workspace: `./skills/<name>/`). The skill is now **uninstalled** — the agent will not discover it until the user installs it. This is deliberate and matches the workspace convention.
 
 For a **refinement of an already-installed skill**, `<final_location>` is `<install_root>/<name>/`, and the skill remains installed. The refinement did not change its install state.
 
@@ -350,8 +352,8 @@ Report to the user, in plain language:
 - The measured results from Phase 4c: held-out trigger accuracy, precision, assertion pass rate, and any variance worth noting.
 - Which optional directories were created and why, based on the interview's optional-resource decision.
 - Whether the skill is installed or uninstalled, and how to change that:
-  - For a creation session, the skill is uninstalled at `<staging_root>`. Provide the exact command to install it (for example `cline skill install skills/<name>`), confirmed against current Cline documentation rather than stated from memory. **MUST NOT** assume the user wants it installed now — many teams deliberately stage until review.
-  - For a refinement of an installed skill, the skill remains installed and discoverable by Cline. Confirm that the user does not want it staged.
+  - For a creation session, the skill is uninstalled at `<staging_root>`. Provide the exact command to install it, confirmed against the agent's current documentation rather than stated from memory. **MUST NOT** assume the user wants it installed now — many teams deliberately stage until review.
+  - For a refinement of an installed skill, the skill remains installed and discoverable by the agent. Confirm that the user does not want it staged.
 
 **MUST NOT** claim the skill is "done" or "good" without citing the measured numbers. A skill that has not been through Phase 4 is a draft, not a deliverable.
 
