@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static, read-only validator for Cline skills.
+"""Static, read-only validator for agent skills.
 
 Inspects a skill directory on disk and reports every check on its own line
 with its own verdict. It never runs tests, never calls a model, never writes
@@ -304,7 +304,7 @@ def parse_scalar(index, val):
 def parse_frontmatter(lines):
     """Parse the lines between the two "---" delimiters.
 
-    Only the shapes a Cline SKILL.md may use are handled; everything else is
+    Only the shapes an agent skill's SKILL.md may use are handled; everything else is
     rejected rather than guessed at. Keys other than name and description
     are accepted and ignored by the callers.
 
@@ -899,7 +899,7 @@ def build_parser():
     Returns:
         An ArgParser for --path, --stage, --body-budget and --json.
     """
-    p = ArgParser(description="Validate a Cline skill directory (read-only).")
+    p = ArgParser(description="Validate an agent skill directory (read-only).")
     p.add_argument("--path", required=True)
     p.add_argument("--stage", choices=("scaffold", "full"), default="full")
     p.add_argument("--body-budget", type=int, default=500)

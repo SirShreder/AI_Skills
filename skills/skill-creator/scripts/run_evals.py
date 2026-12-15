@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Score and aggregate recorded behavioral-test results for a Cline skill.
+"""Score and aggregate recorded behavioral-test results for an agent skill.
 
 This script produces the gate metrics used by the skill-creator loop: trigger
 accuracy, precision and recall, the assertion pass rate and a per-eval
 breakdown. It never runs a model, never calls a subagent, never invokes
-Cline and never uses the network. It only reads outputs that an AI or a
+an agent and never uses the network. It only reads outputs that an AI or a
 human already recorded in a "runs directory".
 
 Subcommands:
@@ -58,6 +58,7 @@ Requires Python 3.12 or newer; written to run unchanged on 3.14.
 import argparse
 import json
 import math
+import multiprocessing
 import re
 import shutil
 import signal
@@ -67,7 +68,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Default for both --accuracy-threshold and --passrate-threshold. A float in
-# [0, 1]; 0.80 is the gate agreed in the spec.
+# [0, 1]; 0.80 matches the gates defined in the workflow (SKILL.md, Phase 4 Step 3).
 DEFAULT_THRESHOLD = 0.80
 
 # Largest allowed absolute drop in precision versus --baseline-result before
@@ -96,8 +97,8 @@ MAX_REGEX_CHARS = 2000
 # backtracking such as (a+)+$ from hanging the scorer.
 REGEX_TIMEOUT_SECONDS = 2.0
 
-# True where signal.setitimer exists (POSIX). Without it (Windows) only the
-# pattern-length limit applies.
+# True where signal.setitimer exists (POSIX). Elsewhere (Windows) the match
+# runs in a separate process joined with a timeout instead.
 HAS_ALARM = hasattr(signal, "SIGALRM") and hasattr(signal, "setitimer")
 
 # The only legal values of "expected" and "actual" in trigger results. A
@@ -134,7 +135,8 @@ class CliError(Exception):
 
 
 class RegexTimeout(Exception):
-    """Raised by the alarm handler when a regex match runs too long."""
+    """Raised when a regex match runs too long: by the SIGALRM handler on
+    POSIX, or by the process-join timeout on Windows."""
 
 
 class ArgParser(argparse.ArgumentParser):
@@ -273,9 +275,9 @@ def ratio(numerator, denominator):
         denominator: The count of opportunities.
 
     Returns:
-        numerator / denominator, or 1.0 when the denominator is zero. This
-        implements the spec's rule that precision, recall and the pass rate
-        are 1.0 when their denominator is empty.
+        numerator / denominator, or 1.0 when the denominator is zero.
+        Precision, recall and the pass rate are 1.0 when their denominator
+        is empty.
     """
     return numerator / denominator if denominator else 1.0
 
@@ -463,10 +465,17 @@ def guard_force_target(runs, skill):
 
     Raises:
         CliError: If runs is a filesystem root, the home or working
-            directory, the skill itself, or one of the skill's parents.
+            directory, an ancestor of the working directory, the skill
+            itself, or one of the skill's parents.
     """
-    protected = {Path(runs.anchor), Path.home().resolve(), Path.cwd().resolve()}
-    if runs in protected or runs == skill or runs in skill.parents:
+    cwd = Path.cwd().resolve()
+    protected = {Path(runs.anchor), Path.home().resolve(), cwd}
+    if (
+        runs in protected
+        or runs == skill
+        or runs in skill.parents
+        or runs in cwd.parents
+    ):
         raise CliError(f"refusing to remove {runs} with --force")
 
 
@@ -613,8 +622,8 @@ def compute_trigger_metrics(results):
 
     Returns:
         A dict with total, correct, accuracy, precision and recall.
-        TP/FP/FN/TN follow the spec; precision and recall are 1.0 when
-        their denominator is zero.
+        TP/FP/FN/TN follow the standard confusion-matrix definitions;
+        precision and recall are 1.0 when their denominator is zero.
     """
     counts = Counter((r["expected"], r["actual"]) for r in results)
     tp = counts["trigger", "trigger"]
@@ -711,38 +720,114 @@ def _raise_timeout(signum, frame):
     raise RegexTimeout()
 
 
-def timed_search(pattern, text):
-    """Run re.search with a wall-clock limit where the platform allows.
+def _regex_worker(pattern, text, conn):
+    """Child-process worker for timed_search's non-alarm path.
+
+    Args:
+        pattern: Regular expression source.
+        text: Text to search.
+        conn: The send end of the parent's pipe.
+
+    Side effects:
+        Sends one (kind, value) tuple and closes the pipe. "ok" carries a
+        bool ("pattern matched"); the other kinds carry an error message:
+        "re.error", "RecursionError" or "OverflowError".
+    """
+    try:
+        conn.send(("ok", re.search(pattern, text) is not None))
+    except re.error as e:
+        conn.send(("re.error", str(e)))
+    except (RecursionError, OverflowError) as e:
+        conn.send((type(e).__name__, str(e)))
+    finally:
+        conn.close()
+
+
+def _search_in_process(pattern, text):
+    """Run re.search in a short-lived daemon process with a join timeout.
+
+    A worker thread cannot be used: the regex engine holds the GIL for the
+    whole match, so a catastrophic pattern in a thread would freeze the
+    waiting thread too. On Windows the per-call spawn cost (a few hundred
+    milliseconds) is the price of the timeout actually working.
 
     Args:
         pattern: Regular expression source.
         text: Text to search.
 
     Returns:
-        The match object or None, like re.search.
+        True if the pattern matched, False otherwise.
+
+    Raises:
+        RegexTimeout: If matching exceeds REGEX_TIMEOUT_SECONDS.
+        re.error: If the pattern does not compile or the worker died
+            before reporting a result.
+    """
+    ctx = multiprocessing.get_context("spawn")
+    recv, send = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_regex_worker, args=(pattern, text, send), daemon=True)
+    proc.start()
+    send.close()  # the parent keeps only the receive end
+    proc.join(REGEX_TIMEOUT_SECONDS)
+    if proc.is_alive():
+        proc.terminate()
+        proc.join()
+        raise RegexTimeout()
+    try:
+        kind, value = recv.recv()
+    except (EOFError, OSError):
+        raise re.error(f"regex worker exited with code {proc.exitcode}")
+    finally:
+        recv.close()
+    if kind == "ok":
+        return value
+    if kind == "re.error":
+        raise re.error(value)
+    if kind in ("RecursionError", "OverflowError"):
+        raise {"RecursionError": RecursionError, "OverflowError": OverflowError}[kind](value)
+    raise re.error(f"regex worker reported unknown status: {kind}")
+
+
+def timed_search(pattern, text):
+    """Run re.search with a wall-clock limit on every platform.
+
+    POSIX uses a SIGALRM interval timer. Windows has no setitimer, and a
+    worker thread would not work either (the regex engine holds the GIL for
+    the whole match), so the match runs in a separate daemon process joined
+    with a timeout.
+
+    Args:
+        pattern: Regular expression source.
+        text: Text to search.
+
+    Returns:
+        Under the alarm path, the match object or None like re.search.
+        Under the process path, a bool ("pattern matched").
 
     Raises:
         RegexTimeout: If matching exceeds REGEX_TIMEOUT_SECONDS.
         re.error: If the pattern does not compile.
 
     Side effects:
-        Temporarily installs a SIGALRM handler and an interval timer, and
-        restores both afterwards. Without SIGALRM support (or off the main
-        thread) it falls back to an unguarded search.
+        Under the alarm path, temporarily installs a SIGALRM handler and an
+        interval timer and restores both afterwards. Under the process path,
+        spawns one short-lived daemon process per call.
     """
-    if not HAS_ALARM:
-        return re.search(pattern, text)
-    try:
-        previous = signal.signal(signal.SIGALRM, _raise_timeout)
-    except ValueError:
-        # signal.signal only works in the main thread.
-        return re.search(pattern, text)
-    signal.setitimer(signal.ITIMER_REAL, REGEX_TIMEOUT_SECONDS)
-    try:
-        return re.search(pattern, text)
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
+    if HAS_ALARM:
+        try:
+            previous = signal.signal(signal.SIGALRM, _raise_timeout)
+        except ValueError:
+            # signal.signal only works in the main thread; fall through to
+            # the process path.
+            pass
+        else:
+            signal.setitimer(signal.ITIMER_REAL, REGEX_TIMEOUT_SECONDS)
+            try:
+                return re.search(pattern, text)
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, previous)
+    return _search_in_process(pattern, text)
 
 
 def score_regex(value, output, ctx, label):
@@ -1211,7 +1296,7 @@ def build_parser():
     """
     parser = ArgParser(
         prog="run_evals.py",
-        description="Score and aggregate recorded behavioral-test results for a Cline skill.",
+        description="Score and aggregate recorded behavioral-test results for an agent skill.",
     )
     sub = parser.add_subparsers(dest="command", metavar="{init,score}", required=True)
 

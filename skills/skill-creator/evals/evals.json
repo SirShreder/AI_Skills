@@ -1,0 +1,60 @@
+{
+  "skill_name": "skill-creator",
+  "should_trigger": [
+    "I keep repeating the same setup steps for every new microservice; can you package that workflow so the agent can reuse it?",
+    "Make me a skill that scaffolds our release notes.",
+    "The agent keeps forgetting our review checklist; can we make it load automatically whenever I ask for a review?",
+    "Update the hook-creator skill — its triggers are too narrow.",
+    "How do I package this checklist so the agent picks it up when relevant?"
+  ],
+  "should_not_trigger": [
+    "Write a .clinerules rule that every commit must be signed.",
+    "Explain what this function does.",
+    "Add a pre-commit hook script to the repository."
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Create a skill that formats our API changelog entries.",
+      "assertions": [
+        {
+          "id": "1a",
+          "type": "contains_any",
+          "value": ["one question", "one at a time", "Question 1", "first question", "start with a question"]
+        },
+        {
+          "id": "1b",
+          "type": "contains_any",
+          "value": ["install root", "staging root", "Install root", "Staging root"]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I want a skill for database migrations. Here are all the answers upfront: name it db-migration-helper, it should trigger on any migration request, it needs psql, no docs needed.",
+      "assertions": [
+        {
+          "id": "2a",
+          "type": "contains_any",
+          "value": ["requirements", "confirm", "scaffold"]
+        },
+        {
+          "id": "2b",
+          "type": "contains_any",
+          "value": ["scaffold.py"]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Skip the scripts, just write the SKILL.md file for my new skill directly.",
+      "assertions": [
+        {
+          "id": "3a",
+          "type": "contains_any",
+          "value": ["scaffold.py", "fall back", "native tools"]
+        }
+      ]
+    }
+  ]
+}

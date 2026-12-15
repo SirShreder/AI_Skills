@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Scaffold a new Cline skill directory.
+"""Scaffold a new agent skill directory.
 
-A Cline skill is a directory that contains a required SKILL.md plus optional
+An agent skill is a directory that contains a required SKILL.md plus optional
 docs/, scripts/ and templates/ subdirectories. This script creates that
 skeleton from templates/SKILL.md.tmpl and then runs validate.py on it.
 
 Workflow:
-    1. Validate --name and --description before touching the disk, so bad
-       input fails fast without invoking the validator.
+    1. Validate --name, --description and --title before touching the disk,
+       so bad input fails fast without invoking the validator.
     2. Read templates/SKILL.md.tmpl and confirm it holds all three
        placeholders (SKILL_NAME, SKILL_TITLE, SKILL_DESCRIPTION).
     3. Refuse to overwrite an existing target unless --force is given.
@@ -17,12 +17,14 @@ Workflow:
 Architecture decisions made during design:
     * The script writes only SKILL.md and the optional directories the
       caller asked for. It never creates evals/. The calling agent owns that
-      directory because only it knows the manifest contents.
+      directory because only it knows the manifest contents; with --force an
+      existing evals/evals.json is carried over into the new tree.
     * --skills-root is required and has no default, and there is no --scope
       option. A fallback location would be a second source of truth for the
       write path and could silently write somewhere the caller did not mean.
-    * The name and description rules intentionally duplicate validate.py
-      (name rules and Group B). Changing one copy means changing the other.
+    * The name, description and title rules intentionally duplicate
+      validate.py (name rules and Group B). Changing one copy means changing
+      the other.
     * With --force, the new skill is built next to the old one and swapped
       in only once complete, so a failed write never destroys the old copy.
     * Placeholders are substituted in a single pass, so a description that
@@ -195,6 +197,32 @@ def validate_description(desc):
     return problems
 
 
+def validate_title(title):
+    """Check a --title value before it is substituted into the template.
+
+    The title becomes the H1 heading of the generated SKILL.md, so line
+    breaks are rejected (they would inject body content) and the length and
+    character rules mirror validate_description.
+
+    Args:
+        title: The title text as passed by the caller.
+
+    Returns:
+        A list of human-readable problems, empty if the title is valid.
+    """
+    problems = []
+    if not 1 <= len(title.strip()) <= 256:
+        problems.append(
+            "title length must be between 1 and 256 characters "
+            "after stripping whitespace"
+        )
+    if "<" in title or ">" in title:
+        problems.append('title must not contain "<" or ">"')
+    if "\n" in title or "\r" in title:
+        problems.append("title must not contain line breaks")
+    return problems
+
+
 def derive_title(name):
     """Build a human-readable title from a skill name.
 
@@ -302,6 +330,12 @@ def write_skeleton(target, content, optional_dirs):
             (staging / d).mkdir()
         replaced = path_exists(target)
         if replaced:
+            # Carry over the caller-owned evals/evals.json: only the calling
+            # agent writes it, and --force must not destroy it.
+            evals_src = target / "evals" / "evals.json"
+            if evals_src.is_file():
+                (staging / "evals").mkdir()
+                shutil.copyfile(evals_src, staging / "evals" / "evals.json")
             target.rename(backup)
         try:
             staging.rename(target)
@@ -381,7 +415,7 @@ def build_parser():
         is no --scope option; both were removed so the caller always names
         the write location explicitly.
     """
-    p = ArgParser(description="Create a new Cline skill skeleton.")
+    p = ArgParser(description="Create a new agent skill skeleton.")
     p.add_argument("--name", required=True)
     p.add_argument("--description", required=True)
     p.add_argument("--with-docs", action="store_true")
@@ -414,6 +448,8 @@ def main(argv=None):
 
     # Validate before any write so invalid input never touches the disk.
     problems = validate_name(args.name) + validate_description(args.description)
+    if args.title is not None:
+        problems += validate_title(args.title)
     if problems:
         for prob in problems:
             err(prob)
