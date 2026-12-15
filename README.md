@@ -12,7 +12,7 @@ A collection of ready-to-use agent skills in the open SKILL.md format — copy a
 > New to skills? A **skill** is a contextual playbook — a folder with a `SKILL.md` (plus optional helpers) that your agent loads on demand: the frontmatter states when the skill should trigger, and the body is the procedure the agent follows.
 
 <p align="center">
-  <a href="#-whats-inside">What's inside</a> · <a href="#-why-trust-these">Why trust these</a> · <a href="#-how-to-use">How to use</a>
+  <a href="#-whats-inside">What's inside</a> · <a href="#-why-trust-these">Why trust these</a> · <a href="#-how-to-use">How to use</a> · <a href="#-getting-help">Getting Help</a>
 </p>
 
 ## ✨ Highlights
@@ -98,3 +98,8 @@ Agent users need a reliable way to create, share, and execute skills. This works
 
 - **Agent lock-in:** Skills written for one agent's format do not transfer to other agents; [the open SKILL.md format](https://agentskills.io) removes the format barrier.
 - **Lack of standardized skill generation:** No consistent framework for creating SKILL.md-format skills.
+
+## 💬 Getting Help
+
+Questions about installing or using a skill, or an idea for a new one?
+Ask in [GitHub Discussions](https://github.com/SirShreder/AI_Skills/discussions).
