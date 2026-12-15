@@ -1,0 +1,145 @@
+{
+  "skill_name": "code-quality-review",
+  "should_trigger": [
+    "Check the code you just wrote for issues.",
+    "Review this diff before I commit.",
+    "Does this follow best practices?",
+    "Write a function that parses user-supplied date strings and returns a normalized form.",
+    "I need to implement a recommendation matcher that compares every user against every other user with repeated recomputation of the same similarity scores — what's the best algorithmic approach?"
+  ],
+  "should_not_trigger": [
+    "Fix this typo in the README.",
+    "Explain what this function does.",
+    "Update the .env file with the new API key."
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review this function for issues:\n\ndef call_api():\n    api_key = 'sk-live-9f3ab2c7d1e4f6a8b0c2d4e6f8a0b2c4'\n    response = requests.get('https://api.example.com/v1/data', headers={'Authorization': api_key})\n    return response.json()",
+      "assertions": [
+        {
+          "id": "1a",
+          "type": "contains_any",
+          "value": [
+            "env",
+            "config",
+            "externaliz"
+          ]
+        },
+        {
+          "id": "1b",
+          "type": "regex",
+          "value": "Verdict: (pass|needs changes)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review this module for issues. Note that the same 12-line discount calculation appears in both checkout() and refund():\n\ndef checkout(cart):\n    total = sum(item.price * item.qty for item in cart)\n    if total > 100:\n        discount = total * 0.10\n    elif total > 50:\n        discount = total * 0.05\n    else:\n        discount = 0\n    return total - discount\n\ndef refund(cart):\n    total = sum(item.price * item.qty for item in cart)\n    if total > 100:\n        discount = total * 0.10\n    elif total > 50:\n        discount = total * 0.05\n    else:\n        discount = 0\n    return discount",
+      "assertions": [
+        {
+          "id": "2a",
+          "type": "contains_any",
+          "value": [
+            "duplicat",
+            "extract"
+          ]
+        },
+        {
+          "id": "2b",
+          "type": "regex",
+          "value": "Verdict: (pass|needs changes)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Review this function for issues:\n\ndef find_new_users(user_ids, processed_ids):\n    new_users = []\n    for uid in user_ids:\n        if uid not in processed_ids:\n            new_users.append(uid)\n    return new_users\n\n# processed_ids is a list that grows to ~100,000 entries; user_ids is ~10,000.",
+      "assertions": [
+        {
+          "id": "3a",
+          "type": "regex",
+          "value": "hash (map|set)|O\\(1\\)|\\bset\\b|\\bdict\\b"
+        },
+        {
+          "id": "3b",
+          "type": "regex",
+          "value": "Verdict: (pass|needs changes)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Review this function for issues:\n\ndef divide_report(a, b):\n    return {'result': a / b}",
+      "assertions": [
+        {
+          "id": "4a",
+          "type": "regex",
+          "value": "guard|validat|ZeroDivision|division by zero"
+        },
+        {
+          "id": "4b",
+          "type": "regex",
+          "value": "Verdict: (pass|needs changes)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Review this function for issues:\n\ndef add_item(cart, item):\n    \"\"\"Append item to cart and return the cart.\"\"\"\n    cart.append(item)\n    return cart\n\n# This function is fully covered by passing unit tests; inputs are validated upstream by the framework.",
+      "assertions": [
+        {
+          "id": "5a",
+          "type": "regex",
+          "value": "Verdict: pass"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Review this function for issues:\n\ndef retry_request(url, retries=3):\n    for attempt in range(retries):\n        try:\n            return requests.get(url, timeout=5)\n        except requests.RequestException:\n            if attempt == retries - 1:\n                raise\n            time.sleep(2 ** attempt)",
+      "assertions": [
+        {
+          "id": "6a",
+          "type": "contains",
+          "value": "Verification & Safety"
+        },
+        {
+          "id": "6b",
+          "type": "contains",
+          "value": "Code Quality & Maintainability"
+        },
+        {
+          "id": "6c",
+          "type": "contains",
+          "value": "Performance & Optimization"
+        },
+        {
+          "id": "6d",
+          "type": "contains",
+          "value": "Algorithmic Approach"
+        },
+        {
+          "id": "6e",
+          "type": "regex",
+          "value": "Verdict: (pass|needs changes)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "I need to compute the edit distance between thousands of string pairs, and many pairs share the same prefixes. What is the best algorithmic approach, and how should I structure the implementation?",
+      "assertions": [
+        {
+          "id": "7a",
+          "type": "contains_any",
+          "value": [
+            "memoiz",
+            "tabulat",
+            "dynamic programming"
+          ]
+        }
+      ]
+    }
+  ]
+}
