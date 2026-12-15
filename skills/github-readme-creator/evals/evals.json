@@ -3,37 +3,49 @@
   "should_trigger": [
     "Write a README for this repository",
     "Generate a README.md file",
-    "Create a GitHub README for my project"
+    "Create a GitHub README for my project",
+    "Our repo has no README — can you write one from the code?",
+    "The README is outdated after the v2 refactor; refresh it.",
+    "Audit our README against what the repo actually does.",
+    "Rewrite this README so it follows open-source conventions.",
+    "Add installation and usage sections to the README."
   ],
   "should_not_trigger": [
     "Write the CONTRIBUTING.md file",
     "Create a full documentation site",
-    "Update the API reference docs"
+    "Update the API reference docs",
+    "Write release notes for version 2.0.",
+    "Draft a marketing landing page for this product.",
+    "Add a CHANGELOG.md entry for the bug fix.",
+    "Write a LICENSE file for the repository.",
+    "Set up a GitHub Actions workflow to run the tests."
   ],
   "evals": [
     {
       "id": 1,
       "prompt": "Write a README for this repository",
       "assertions": [
-        { "id": 1, "type": "contains_any", "value": ["Quick Start", "Installation", "Usage", "How to Use"] },
-        { "id": 2, "type": "contains", "value": "# " }
+        { "id": 1, "type": "contains_any", "value": ["Purpose", "Цель", "Language", "Язык", "Existing README", "Mode", "Режим"] },
+        { "id": 2, "type": "contains_any", "value": ["confirm", "Confirm", "подтверд"] },
+        { "id": 3, "type": "not_contains", "value": "# " }
       ]
     },
     {
       "id": 2,
       "prompt": "Generate a README.md file",
       "assertions": [
-        { "id": 1, "type": "contains_any", "value": ["Quick Start", "Installation", "Usage", "How to Use"] },
-        { "id": 2, "type": "not_contains", "value": "PLACEHOLDER" },
-        { "id": 3, "type": "not_contains", "value": "Lorem ipsum" }
+        { "id": 1, "type": "contains_any", "value": ["Purpose", "Цель", "Language", "Язык", "Existing README", "Mode", "Режим"] },
+        { "id": 2, "type": "contains_any", "value": ["confirm", "Confirm", "подтверд"] },
+        { "id": 3, "type": "not_contains", "value": "# " }
       ]
     },
     {
       "id": 3,
       "prompt": "Create a GitHub README for my project",
       "assertions": [
-        { "id": 1, "type": "contains", "value": "# " },
-        { "id": 2, "type": "contains_any", "value": ["Installation", "Quick Start", "Usage", "How to Use"] }
+        { "id": 1, "type": "contains_any", "value": ["Purpose", "Цель", "Language", "Язык", "Existing README", "Mode", "Режим"] },
+        { "id": 2, "type": "contains_any", "value": ["confirm", "Confirm", "подтверд"] },
+        { "id": 3, "type": "not_contains", "value": "# " }
       ]
     }
   ]

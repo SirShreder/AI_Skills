@@ -18,7 +18,7 @@ A collection of ready-to-use agent skills in the open SKILL.md format — copy a
 ## ✨ Highlights
 
 - **Plug-and-play.** Each skill is a folder with a `SKILL.md`; agents that load the SKILL.md format read its frontmatter and activate the skill automatically when a request matches.
-- **Validated structure.** Every skill ships static validation scripts and behavioral test definitions (`evals/`), so the workflow is enforced, not just described.
+- **Validated structure.** Every skill ships a behavioral test manifest (`evals/`), and skills that generate files also ship static validation scripts, so the workflow is enforced, not just described.
 - **Zero dependencies.** Helper scripts are Python 3 standard library only; nothing to install beyond Python itself.
 - **Windows-first.** Hook scripts and workflows are written for Windows (`.ps1`), and PowerShell 5.1+ is built into Windows.
 - **For agent users and skill authors.** Copy a ready-made workflow, or use the collection as a validated pattern for authoring your own skills — no prior experience with the SKILL.md format is required.
@@ -29,20 +29,32 @@ A collection of ready-to-use agent skills in the open SKILL.md format — copy a
 |-------|--------------|
 | `skill-creator` | Creates new agent skills through a guided five-phase loop — interview, scaffold, static validation, behavioral testing, exit |
 | `hook-creator` | Creates Cline hooks as executable scripts (`.ps1` on Windows, extensionless with shebang on Linux/macOS) that respond to lifecycle events such as `PreToolUse` |
+| `code-quality-review` | Reviews code for bugs, quality issues, and best practices — diffs before commit, modules, pull requests, and self-checks of newly written code |
 | `github-readme-creator` | Writes `README.md` files for public GitHub repositories using only evidence found in the repository |
 
 Each skill follows the [Agent Skills open standard (SKILL.md format)](https://agentskills.io) — a directory with a `SKILL.md` at its root and optional supporting folders.
 
-> [!NOTE]
-> Windows VS Code is the verified platform for hook scripts. See `skills/hook-creator/docs/windows-hook-support.md` for per-platform hook support details.
+## ⚙️ Requirements
+
+- **Python 3.x** — for the bundled helper scripts (standard library only, nothing to install)
+- **PowerShell 5.1+** — for Windows hook scripts (built into Windows)
 
 ## 🛡️ Why trust these
 
-Every skill in this collection ships the same quality bar:
+Every skill in this collection meets a common quality bar:
 
-- **Validation scripts** — deterministic Python checkers that catch format errors and invented claims before output reaches you.
-- **Behavioral evals** — every skill defines measurable trigger-accuracy and output-fidelity cases in its `evals/` directory.
+- **Validation scripts** — skills that generate files (`skill-creator`, `hook-creator`, `github-readme-creator`) ship deterministic Python checkers that catch format errors and invented claims before output reaches you.
 - **Evidence-gated behavior** — the skills are instructed not to invent commands, APIs, or links; claims must trace back to files they can read.
+
+### What's in `evals/`
+
+Every skill ships an `evals/evals.json` manifest — the record of how the skill was behaviorally tested, and executable documentation of when it should fire:
+
+- `should_trigger` — example requests that must activate the skill.
+- `should_not_trigger` — near-miss requests that must stay silent.
+- `evals` — single-turn output prompts, each with assertions (must-contain / must-not-contain phrases) the reply is scored against.
+
+The folder is inert at run time: your agent loads `SKILL.md`, never the manifest, so it costs nothing to install. It matters when you modify a skill — after an edit, re-check it with `skill-creator`'s bundled `scripts/validate.py` (static structure) and `scripts/run_evals.py` (scores recorded runs against these assertions) so you know you didn't break what was tested.
 
 ## 📖 How to use
 
@@ -74,9 +86,7 @@ Every skill in this collection ships the same quality bar:
 3. **Ask your agent for something that matches the skill.** For example: *"Create a skill that formats my commit messages."* The `skill-creator` skill activates and walks you through the process.
 
 > [!IMPORTANT]
-> Results depend on your agent and model. A skill is a procedure the agent follows — a stronger model executes it more faithfully (fewer skipped steps, fewer invented details), while the same skill can underperform elsewhere. Always check the output with the skill's bundled validation scripts — every skill ships them — and see your agent's documentation for how it discovers skills.
-
-**Requirements:** Python 3.x for the bundled helper scripts (standard library only, no packages to install); PowerShell 5.1+ for Windows hook scripts (built into Windows).
+> Results depend on your agent and model. A skill is a procedure the agent follows — a stronger model executes it more faithfully (fewer skipped steps, fewer invented details), while the same skill can underperform elsewhere. Always check the output with the skill's bundled validation scripts where they exist — and see your agent's documentation for how it discovers skills.
 
 ## 📚 Project Context
 
@@ -86,38 +96,5 @@ Agent users need a reliable way to create, share, and execute skills. This works
 
 ### Problems It Solves
 
-- **Agent lock-in:** Skills written for one agent's format do not transfer to other agents; the open SKILL.md format removes the format barrier.
+- **Agent lock-in:** Skills written for one agent's format do not transfer to other agents; [the open SKILL.md format](https://agentskills.io) removes the format barrier.
 - **Lack of standardized skill generation:** No consistent framework for creating SKILL.md-format skills.
-
-### Architecture Goals
-
-- Stable, fast, and error-resistant (high reliability)
-- Cross-agent: skills portable across agents (verified on Cline on Windows)
-- Modular: skills and hooks are self-contained and composable
-- Agent-agnostic: relies only on the open SKILL.md contract; no agent-specific APIs
-
-### Scope
-
-**In scope:**
-- Skill generation in the open SKILL.md format
-- Skill templates and creator-skill tooling (Python)
-- `hook-creator` as a skill whose output is Cline hooks
-
-**Out of scope:**
-- Paid model subscriptions
-- Proprietary IDE plugins
-- Standalone hook development (hooks are produced only via hook-creator)
-- AI model provider configuration
-
-### Development Setup
-
-- Memory Bank directory: `memory-bank/`
-- Platform: Windows (primary development environment)
-- Python: installed and available on system PATH
-- PowerShell 5.1: built into Windows
-
-### External References
-
-- Agent Skills open standard (SKILL.md format): https://agentskills.io
-- Cline hooks (official hook types and protocol): https://docs.cline.bot/customization/hooks
-- Cline Memory Bank pattern: https://github.com/cline/cline/blob/main/docs/prompting/custom%20instructions%20library/cline-memory-bank.md
