@@ -16,7 +16,7 @@ Checks, in output order:
     D  evals       evals/evals.json exists, parses, has the expected
                    top-level shape, matches the frontmatter name, uses only
                    allowed assertion types, and has well-formed eval entries
-    E  directories docs/ and scripts/ must not be empty; templates/ may be
+    E  directories references/ and scripts/ must not be empty; assets/ may be
     F  links       local Markdown links resolve; rough token estimate (INFO)
 
 Severities: pass, fail, info, warn and skip. Only "fail" changes the exit
@@ -24,7 +24,7 @@ code (0 if none, otherwise 1). A bad --path also exits 1.
 
 Architecture decisions made during design:
     * Stages. At "--stage scaffold" a missing evals/evals.json is INFO and
-      empty docs/ or scripts/ are WARN, because a freshly scaffolded skill
+      empty references/ or scripts/ are WARN, because a freshly scaffolded skill
       has neither yet. At "--stage full" both are FAIL.
     * Frontmatter is parsed by a small purpose-built parser (no PyYAML). It
       supports plain and quoted scalars and folded/literal block scalars;
@@ -67,10 +67,10 @@ EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
 LIST_OF_STR_FIELDS = ("should_trigger", "should_not_trigger")
 
 # Optional directories checked in group E, as (check id, directory name,
-# severity when empty at the full stage). docs/ and scripts/ fail when empty;
-# templates/ is valid empty and only warns. At the scaffold stage every empty
+# severity when empty at the full stage). references/ and scripts/ fail when empty;
+# assets/ is valid empty and only warns. At the scaffold stage every empty
 # directory is downgraded to a warning (see check_optional_dirs).
-OPTIONAL_DIRS = (("E1", "docs", "fail"), ("E2", "scripts", "fail"), ("E3", "templates", "warn"))
+OPTIONAL_DIRS = (("E1", "references", "fail"), ("E2", "scripts", "fail"), ("E3", "assets", "warn"))
 
 # Kebab-case skill name: lowercase letters/digits separated by single
 # hyphens, so no leading, trailing or consecutive hyphens (check A3). Used
@@ -672,7 +672,7 @@ def dir_state(path):
 
 
 def check_optional_dirs(report, root, stage):
-    """Run group E: docs/, scripts/ and templates/.
+    """Run group E: references/, scripts/ and assets/.
 
     Args:
         report: Report receiving the E1-E3 lines.
@@ -680,7 +680,7 @@ def check_optional_dirs(report, root, stage):
         stage: "scaffold" or "full".
     """
     for check_id, name, full_severity in OPTIONAL_DIRS:
-        # A freshly scaffolded skill has empty docs/ and scripts/; only the
+        # A freshly scaffolded skill has empty references/ and scripts/; only the
         # full stage requires them to be filled.
         empty_severity = "warn" if stage == "scaffold" else full_severity
         state, detail = dir_state(root / name)

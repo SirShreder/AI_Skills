@@ -174,7 +174,7 @@ def build_parser():
     p.add_argument("--trigger-conditions", default="",
                    help="Description of trigger conditions to check in JSON stdin")
     p.add_argument("--hooks-root", required=True, help="Hooks output directory")
-    p.add_argument("--template-dir", default=None, help="Templates directory")
+    p.add_argument("--assets-dir", default=None, help="Assets directory")
     p.add_argument("--force", action="store_true", help="Overwrite existing hook")
     return p
 
@@ -192,7 +192,7 @@ def main(argv=None):
         err("error-message is required when action is 'block'")
         return EXIT_INVALID
 
-    template_dir = Path(args.template_dir) if args.template_dir else Path(__file__).resolve().parent / "templates"
+    assets_dir = Path(args.assets_dir) if args.assets_dir else Path(__file__).resolve().parent / "assets"
 
     ext = ".ps1" if args.environment == "windows" else ""
     template_name = TEMPLATE_MAP.get((args.environment, ext))
@@ -200,7 +200,7 @@ def main(argv=None):
         err(f"no template for environment '{args.environment}' with extension '{ext}'")
         return EXIT_TEMPLATE
 
-    template_path = template_dir / template_name
+    template_path = assets_dir / template_name
     if not template_path.is_file():
         err(f"template not found: {template_path}")
         return EXIT_TEMPLATE

@@ -76,7 +76,7 @@ description: >-
 - **MUST** state the detected archetype and reasoning briefly in the response preamble when confidence is at least 85%, so the user can correct it if needed.
 - **Low Confidence (< 85%) or Hybrid Project:** **MUST** use the agent's structured-question tool to offer 2–3 archetype options with brief explanations of how the README structure and target audience focus will differ for each.
 - After archetype is confirmed, **MUST** choose sections based on repository contents (per GitHub README best practices — answer "what is this," "why use it," "how to get started"):
-  - Badges: **MUST** follow the two-tier evidence rules in `docs/evidence-policy.md`.
+  - Badges: **MUST** follow the two-tier evidence rules in `references/evidence-policy.md`.
   - Configuration — requires config files, environment variables, or a config schema.
   - Contributing — requires `CONTRIBUTING.md` or an indication that the repo accepts contributions.
   - License — requires a `LICENSE` file.
@@ -91,14 +91,14 @@ description: >-
 
 Shared drafting rules for this phase:
 
-- **MUST** structure the draft per the confirmed archetype's guide in `docs/archetypes.md`.
+- **MUST** structure the draft per the confirmed archetype's guide in `references/archetypes.md`.
 - **MUST** draft each section grounded in repository evidence or explicit user confirmation.
 - **MUST** write all prose in the language confirmed in Phase 1.
 - **MUST** keep code, commands, config keys, badge URLs, and file paths verbatim.
 - **MUST** translate structural strings (Table of Contents labels, `⬆ Back to top`) with the prose.
 - **MUST NOT** invent commands, APIs, links, badges, performance claims, compatibility promises, release data, community locations, license terms, architecture components, data flows, or repository ownership.
 - Every external claim **MUST** be traceable to a file in the repo.
-- **MUST** use `templates/README.md.tmpl` as the shape guide.
+- **MUST** use `assets/README.md.tmpl` as the shape guide.
 
 ### Step 1. Build the above-the-fold header
 
@@ -113,7 +113,7 @@ Shared drafting rules for this phase:
 ### Step 2. Draft the body sections
 
 - **SHOULD** write a concise intro (one to two sentences) covering what the project does, who it is for, and its core value, using relevant keywords so the repository is discoverable. Exception: the user supplies or requests a specific intro.
-- **MUST** apply the purpose confirmed in Phase 1 to section order and emphasis (see `docs/readme-structure.md` → "Purpose emphasis").
+- **MUST** apply the purpose confirmed in Phase 1 to section order and emphasis (see `references/readme-structure.md` → "Purpose emphasis").
 - **MUST NOT** remove sections required by the consumption mechanism or the archetype to serve the purpose.
 - **MUST** generate start and integration scenarios tailored to the repository's actual consumption mechanism:
   - For installable software / libraries / services, **MUST** split into **Quick Start (End Users)** (package manager installs, `docker run`, GitHub Releases + 1–2 working examples) and **Build from Source / Development** (prerequisites, `git clone`, dependency installation, local build, running tests).
@@ -133,7 +133,7 @@ Shared drafting rules for this phase:
 - **MUST** link to each moved section from the README with a brief summary.
 - **MUST** keep `License`, `Contributing`, and `Security` sections brief (1–2 sentences).
 - **MUST** link each of them directly to `LICENSE`, `CONTRIBUTING.md`, and `SECURITY.md` if present.
-- If any section grows too large, **MUST** move it to its own page under `docs/` per `docs/section-split.md`.
+- If any section grows too large, **MUST** move it to its own page under `docs/` per `references/section-split.md`.
 - **MUST** leave a summary of the moved section in the README.
 
 ## Phase 4: Validate
@@ -152,7 +152,7 @@ Shared drafting rules for this phase:
 
 ### Step 2. Run the manual checks and fix failures
 
-- **MUST** run the checks in `docs/validation-checklist.md`.
+- **MUST** run the checks in `references/validation-checklist.md`.
 - **MUST** verify manually the checklist items the validator cannot check: archetype match, purpose emphasis, tone, handover shape, and version-badge registry publication.
 - **MUST** verify anchor links and GitHub Flavored Markdown syntax manually (the validator does not check these).
 - A link to a planned section-split page under `docs/` **MUST** be left in place even though the validator reports it unresolved; the page is written with the README in Phase 5 Step 3.
@@ -231,7 +231,7 @@ Python 3 — required to run `scripts/validate-readme.py` in Phase 4. The skill 
 
 Testable (programmatic):
 - Generated README.md **MUST** contain: title (H1), a description paragraph under it, and the sections the repository's consumption mechanism supports (see Phase 4's adaptive requirements) — install/getting-started and usage sections for installable repos, a How to Use / Integration or usage section for no-build repos.
-- Section order **MUST** reflect the purpose confirmed in Phase 1 (per `docs/readme-structure.md` → "Purpose emphasis").
+- Section order **MUST** reflect the purpose confirmed in Phase 1 (per `references/readme-structure.md` → "Purpose emphasis").
 - README.md **MUST NOT** contain invented commands — every command token in a code block is a standard tool, a tool installed by the README itself, or a real file in the repo.
 - Badges **MUST** be evidence-gated or user-confirmed (Phase 2 Step 2 tiers).
 - Badges **MUST NOT** exceed 5.
@@ -249,10 +249,10 @@ Human-judged:
 
 ## Reference material
 
-- `docs/readme-structure.md` — header block, section order, purpose emphasis, configuration table format.
-- `docs/archetypes.md` — per-archetype section set, order, example types, and anti-patterns.
-- `docs/evidence-policy.md` — what counts as evidence, commands and examples, badges, public surface findings.
-- `docs/section-split.md` — when a section moves to its own page under `docs/`.
-- `docs/validation-checklist.md` — pre-handover checks and handover summary shape.
+- `references/readme-structure.md` — header block, section order, purpose emphasis, configuration table format.
+- `references/archetypes.md` — per-archetype section set, order, example types, and anti-patterns.
+- `references/evidence-policy.md` — what counts as evidence, commands and examples, badges, public surface findings.
+- `references/section-split.md` — when a section moves to its own page under `docs/`.
+- `references/validation-checklist.md` — pre-handover checks and handover summary shape.
 - `scripts/validate-readme.py` — validates a generated README for invented claims, badges, links, sections, placeholders.
-- `templates/README.md.tmpl` — standard README skeleton with placeholders.
+- `assets/README.md.tmpl` — standard README skeleton with placeholders.

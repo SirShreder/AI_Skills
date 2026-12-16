@@ -2,13 +2,13 @@
 """Scaffold a new agent skill directory.
 
 An agent skill is a directory that contains a required SKILL.md plus optional
-docs/, scripts/ and templates/ subdirectories. This script creates that
-skeleton from templates/SKILL.md.tmpl and then runs validate.py on it.
+references/, scripts/ and assets/ subdirectories. This script creates that
+skeleton from assets/SKILL.md.tmpl and then runs validate.py on it.
 
 Workflow:
     1. Validate --name, --description and --title before touching the disk,
        so bad input fails fast without invoking the validator.
-    2. Read templates/SKILL.md.tmpl and confirm it holds all three
+    2. Read assets/SKILL.md.tmpl and confirm it holds all three
        placeholders (SKILL_NAME, SKILL_TITLE, SKILL_DESCRIPTION).
     3. Refuse to overwrite an existing target unless --force is given.
     4. Build the skill in a hidden staging directory and swap it into place.
@@ -77,9 +77,9 @@ NAME_RE = re.compile(r"[a-z0-9-]+")
 # Optional subdirectories: (argparse attribute, directory name). Only the
 # ones the caller requested are created; evals/ is deliberately absent.
 OPTIONAL_DIRS = (
-    ("with_docs", "docs"),
+    ("with_references", "references"),
     ("with_scripts", "scripts"),
-    ("with_templates", "templates"),
+    ("with_assets", "assets"),
 )
 
 
@@ -418,9 +418,9 @@ def build_parser():
     p = ArgParser(description="Create a new agent skill skeleton.")
     p.add_argument("--name", required=True)
     p.add_argument("--description", required=True)
-    p.add_argument("--with-docs", action="store_true")
+    p.add_argument("--with-references", action="store_true")
     p.add_argument("--with-scripts", action="store_true")
-    p.add_argument("--with-templates", action="store_true")
+    p.add_argument("--with-assets", action="store_true")
     p.add_argument("--title", default=None)
     p.add_argument("--skills-root", required=True)
     p.add_argument("--template-dir", default=None)
@@ -456,7 +456,7 @@ def main(argv=None):
         return EXIT_INVALID
 
     skills_root = resolve_path(args.skills_root)
-    template_dir = resolve_path(args.template_dir or script_dir.parent / "templates")
+    template_dir = resolve_path(args.template_dir or script_dir.parent / "assets")
     validator = resolve_path(args.validator or script_dir / "validate.py")
 
     template_path = template_dir / "SKILL.md.tmpl"

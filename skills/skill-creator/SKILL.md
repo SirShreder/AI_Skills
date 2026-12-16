@@ -1,14 +1,14 @@
 ---
 name: skill-creator
 description: >
-  Use when the user wants to create, scaffold, validate, test, or refine an agent skill in the open SKILL.md format (a directory containing SKILL.md and optional docs/, templates/, or scripts/ directories). This skill runs a guided interview to extract trigger conditions and procedural steps, scaffolds the required structure, performs static and behavioral validation, and iterates on trigger accuracy and output fidelity. Do not use for writing workspace rule files, general-purpose prompting, or modifying an agent itself.
+  Use when the user wants to create, scaffold, validate, test, or refine an agent skill in the open SKILL.md format (a directory containing SKILL.md and optional references/, assets/, or scripts/ directories). This skill runs a guided interview to extract trigger conditions and procedural steps, scaffolds the required structure, performs static and behavioral validation, and iterates on trigger accuracy and output fidelity. Do not use for writing workspace rule files, general-purpose prompting, or modifying an agent itself.
 ---
 
 # Skill Creator
 
 A skill is a contextual playbook that the agent loads on demand.
 
-- It consists of a `SKILL.md` file (required) and optional `docs/`, `templates/`, and `scripts/` directories.
+- It consists of a `SKILL.md` file (required) and optional `references/`, `assets/`, and `scripts/` directories — the names the open Agent Skills specification uses for documentation, reusable resources, and executable code.
 - This skill helps the user produce a *correct*, *discoverable*, and *behaviorally effective* skill through a repeatable loop.
 
 ## The Loop
@@ -21,26 +21,26 @@ Every skill-creation session follows five phases. **MUST NOT** skip a phase or a
 4. **Test & Refine** — measure trigger accuracy and output fidelity, then rewrite what failed.
 5. **Exit** — confirm all gates pass and hand the finished skill to the user.
 
-## Two Different `templates/` Directories
+## Two Different `assets/` Directories
 
 **MUST NOT** confuse them:
 
-- The **skill-creator's own** `templates/` directory holds two static skeletons, `SKILL.md.tmpl` and `evals.json.tmpl`. Who reads each is listed in "Bundled Resources". These are internals of this skill.
-- A **created skill's** `templates/` directory holds reusable output assets that the new skill will emit (Dockerfiles, configs, document skeletons). It is created only if the guided interview justifies it, and it is left empty for the user to populate.
+- The **skill-creator's own** `assets/` directory holds two static skeletons, `SKILL.md.tmpl` and `evals.json.tmpl`. Who reads each is listed in "Bundled Resources". These are internals of this skill.
+- A **created skill's** `assets/` directory holds static resources the new skill ships — document templates, configuration templates, images, or data files. It is created only if the guided interview justifies it, and it is left empty for the user to populate.
 
-The scaffold script **never** copies the skill-creator's internal templates into a created skill's `templates/` directory. When in doubt about which template is meant, say so explicitly.
+The scaffold script **never** copies the skill-creator's internal skeletons into a created skill's `assets/` directory. When in doubt which `assets/` is meant, name the owner: "skill-creator's own" or "created skill's".
 
 ## Single Source of Truth
 
 - **`SKILL.md`** describes intent, procedure, and decision points.
-- **`templates/`** defines the exact shape of generated artifacts.
+- **`assets/`** defines the exact shape of generated artifacts.
 - **`scripts/`** enforces constraints and executes deterministic work.
 
 Nothing is duplicated across the three. If a schema, skeleton, or format is needed, read it from the template or script at the moment it is needed—**MUST NOT** restate it in this file.
 
 ## Instruction Style
 
-All `SKILL.md` bodies and `docs/` files this skill produces follow the workspace instruction style:
+All `SKILL.md` bodies and `references/` files this skill produces follow the workspace instruction style:
 
 - Instructions are bullet lists; prose paragraphs carry context and rationale only.
 - Each bullet is atomic: exactly one fact or one instruction.
@@ -102,7 +102,7 @@ Present the proposal, ask the user to confirm or override, and record the result
 2. **Trigger phrasing.** When should the agent load this skill? Ask for 3–5 example user requests that *should* trigger it, and 2–3 that *should not* (near-misses from adjacent tools or skills).
 3. **Steps.** Ask the user to describe the workflow once end-to-end, then confirm the order of steps.
 4. **Prerequisites and dependencies.** Does the skill require MCP servers, CLIs, packages, or network access? If yes, note them; the user is responsible for the runtime.
-5. **Optional resources.** Does the workflow need reference material too detailed for `SKILL.md` (`docs/`), file-shaped outputs (`templates/`), or executable logic that prose cannot reproduce reliably (`scripts/`)?
+5. **Optional resources.** Does the workflow need reference material too detailed for `SKILL.md` (`references/`), reusable resources such as file-shaped outputs (`assets/`), or executable logic that prose cannot reproduce reliably (`scripts/`)?
 6. **Success criteria.** How will the user know the skill worked? This seeds the fidelity assertions in Phase 4.
 7. **Skill name.** Based on the gathered answers, suggest a name for the skill (kebab-case, 1–64 chars). While forming suggestions, check `<install_root>/` and `<staging_root>/` and exclude names already in use there; if a closely matching skill exists, mention it as a refinement candidate. Offer the suggestions and let the user pick one or type a name manually.
 
@@ -128,10 +128,10 @@ By the end of step 4, the requirements block **MUST** contain:
 - **MUST** draft the description to satisfy the validator's Group B checks — read the Group B section of `scripts/validate.py` before drafting.
 - **Procedural steps** — populate the `SKILL.md` body. These **MUST** come from the user or an authoritative source, never from assumptions.
 - **Prerequisites and dependencies** — any MCP servers, CLIs, packages, or network access the skill requires. These **MUST** appear in the SKILL.md body.
-- **Optional-resource decision** — from the user's answer to Question 5, record for each of `docs/`, `templates/`, `scripts/` whether it is included or excluded, with a one-sentence justification taken from that answer. **MUST** exclude by default; **MUST** include only when the user named a concrete need.
+- **Optional-resource decision** — from the user's answer to Question 5, record for each of `references/`, `assets/`, `scripts/` whether it is included or excluded, with a one-sentence justification taken from that answer. **MUST** exclude by default; **MUST** include only when the user named a concrete need.
 - **Draft eval manifest content**:
 
-  - Read `templates/evals.json.tmpl` first (never draft from memory).
+  - Read `assets/evals.json.tmpl` first (never draft from memory).
   - Prepare the manifest content using the template's fields and the interview answers.
   - The trigger examples populate the `should_trigger` and `should_not_trigger` sets.
   - The success criteria populate the eval prompts.
@@ -172,10 +172,10 @@ What to prepare depends on the existing-skill decision recorded in Phase 1:
 
 ### Step 2. Run the script
 
-- Run `scripts/scaffold.py --name <skill name> --description <description from the requirements block> --skills-root <install_root>`, plus the optional-directory flags the interview justified (`--with-docs`, `--with-scripts`, `--with-templates` — only for included directories). The script does not detect or default the root; it uses exactly the value recorded in Phase 1.
+- Run `scripts/scaffold.py --name <skill name> --description <description from the requirements block> --skills-root <install_root>`, plus the optional-directory flags the interview justified (`--with-references`, `--with-scripts`, `--with-assets` — only for included directories). The script does not detect or default the root; it uses exactly the value recorded in Phase 1.
 - The script validates the `name` and `description` arguments before writing, applying the same rules as the validator's Group A and Group B checks (see Phase 3).
 - The script creates `<install_root>/<name>/` and creates **only** the optional directories the interview justified.
-- The script reads `templates/SKILL.md.tmpl` from the **skill-creator's own** templates directory, substitutes the skill name and the interview-derived description, and writes the result to the new skill's `SKILL.md`.
+- The script reads `assets/SKILL.md.tmpl` from the **skill-creator's own** assets directory, substitutes the skill name and the interview-derived description, and writes the result to the new skill's `SKILL.md`.
 - The script **MUST** refuse to overwrite an existing directory without explicit confirmation.
 - The script invokes the static validator `scripts/validate.py` (Phase 3) immediately after writing.
 - On success, go to Step 3.
@@ -195,16 +195,16 @@ What to prepare depends on the existing-skill decision recorded in Phase 1:
 - Fill the `SKILL.md` body using the interview's procedural steps.
 - **Write `evals/evals.json`.** Concretely:
 
-  1. Read `templates/evals.json.tmpl` for the schema and the allowed field names. **MUST NOT** write from memory.
+  1. Read `assets/evals.json.tmpl` for the schema and the allowed field names. **MUST NOT** write from memory.
   2. Take the drafted manifest content from the confirmed requirements block (the `skill_name`, the two trigger arrays, and the `evals` prompts).
   3. Create `evals/` and write `evals.json` with that content and empty `assertions` arrays. The scaffold script deliberately does not create either — this step is the only writer of `evals/evals.json`.
   4. This is a first write, not a regeneration. The directory was just created by the script and no manifest exists yet.
 
 - **Exception: refinement session.** If Phase 1's existing-skill check returned "refine", read the existing manifest and preserve its prompts. **MUST NOT** overwrite it with the interview draft.
 - **Refinement with a missing manifest.** If the existing skill has no `evals/evals.json`, write it from the interview draft as in a creation session.
-- Order the body with the most common case first. Put edge cases and detailed reference material last, or move them to `docs/` if that directory was created.
-- Populate any `docs/` and `scripts/` files; leave `templates/` empty and note its intended purpose (see "Two Different templates/ Directories").
-- Write the body and any `docs/` files in the Instruction Style (see "Instruction Style").
+- Order the body with the most common case first. Put edge cases and detailed reference material last, or move them to `references/` if that directory was created.
+- Populate any `references/` and `scripts/` files; leave `assets/` empty and note its intended purpose (see "Two Different `assets/` Directories").
+- Write the body and any `references/` files in the Instruction Style (see "Instruction Style").
 
 ## Phase 3: Validate (Static)
 
@@ -259,7 +259,7 @@ Then add the **assertions**:
 
 When an assertion uses `file_reference`, choose the value by location:
 
-- **Inside the skill** (`SKILL.md`, `evals/evals.json`, `docs/…`, anything the skill ships): write the path **relative to the skill's own directory**, with no root prefix.
+- **Inside the skill** (`SKILL.md`, `evals/evals.json`, `references/…`, anything the skill ships): write the path **relative to the skill's own directory**, with no root prefix.
 - **Outside the skill** (files the skill writes into the project tree): write the path **relative to the project root**, which is also the CWD the skill runs in.
 - Write the form that is stable for the path's location, not the form that happens to pass today.
 - **MUST NOT** rely on the resolver — `run_evals.py` tries the skill directory first, then CWD, so a wrong-form path can pass today.
@@ -394,16 +394,16 @@ The session ends with the skill on disk at `<final_location>`:
           ├── SKILL.md
           ├── evals/
           │   └── evals.json
-          ├── docs/        (only if justified)
+          ├── references/  (only if justified)
           ├── scripts/     (only if justified)
-          └── templates/   (only if justified)
+          └── assets/      (only if justified)
 ```
 
 - **Creation (`new name`):** `<staging_root>/<name>/`.
 - **Replace (`replace`):** the same as Creation.
 - **Refinement (`refine`):** `<install_root>/<name>/`; the skill remains installed — the refinement did not change its install state.
 
-Directory-content rules for `docs/`, `scripts/`, and `templates/` are defined in Phase 3 and are not restated here.
+Directory-content rules for `references/`, `scripts/`, and `assets/` are defined in Phase 3 and are not restated here.
 
 ### Step 4. Handoff
 
@@ -452,7 +452,7 @@ This skill expects the following internal layout:
     ├── SKILL.md
     ├── evals/
     │   └── evals.json
-    ├── templates/
+    ├── assets/
     │   ├── SKILL.md.tmpl
     │   └── evals.json.tmpl
     └── scripts/
@@ -461,8 +461,8 @@ This skill expects the following internal layout:
         └── run_evals.py
 ```
 
-- `templates/SKILL.md.tmpl` — frontmatter and body skeleton consumed by the scaffold script.
-- `templates/evals.json.tmpl` — empty eval manifest schema. Read by the AI in Phase 1 (drafting) and Phase 2 (writing). Assertion types and fields are defined by the group D checks of `scripts/validate.py`. Not read by `scaffold.py`.
+- `assets/SKILL.md.tmpl` — frontmatter and body skeleton consumed by the scaffold script.
+- `assets/evals.json.tmpl` — empty eval manifest schema. Read by the AI in Phase 1 (drafting) and Phase 2 (writing). Assertion types and fields are defined by the group D checks of `scripts/validate.py`. Not read by `scaffold.py`.
 - `scripts/scaffold.py` — creates the skill structure from `SKILL.md.tmpl`.
 - `scripts/validate.py` — the single static validator.
 - `scripts/run_evals.py` — scores recorded trigger and fidelity runs and computes the metrics.
@@ -480,7 +480,7 @@ If `validate.py` or `run_evals.py` is unavailable, **MUST NOT** improvise its ch
 - **Scaffolding empty optional directories "just in case."** Exclude by default (Phase 1 Step 4).
 - **Writing the description as a summary of the skill instead of a trigger.** The description is the activation surface, not the README (Phase 4 Step 4).
 - **Duplicating schemas or skeletons in `SKILL.md`.** Reference the template instead; it is the single source of truth.
-- **Confusing the skill-creator's templates with a created skill's templates.** State which one is meant every time (see "Two Different `templates/` Directories").
+- **Confusing the skill-creator's assets with a created skill's assets.** State which one is meant every time (see "Two Different `assets/` Directories").
 - **Testing only on the prompts used to tune the description.** Always use a held-out set (Phase 4 Step 4).
 - **Treating a passing static validator as proof of quality.** It proves format, not behavior (Phase 3 Step 3).
 - **Letting the AI invent procedural steps.** Steps must come from the user or an authoritative source (Phase 1 Step 4).

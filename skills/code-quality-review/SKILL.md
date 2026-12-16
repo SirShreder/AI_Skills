@@ -6,7 +6,7 @@ description: >-
 
 # Code Quality Review
 
-A unified procedure for verifying code quality and choosing algorithmic approaches, built from fourteen techniques in four categories. The per-technique workflows live in `docs/techniques.md`; this body is the phase structure that applies them.
+A unified procedure for verifying code quality and choosing algorithmic approaches, built from fourteen techniques in four categories. The per-technique workflows live in `references/techniques.md`; this body is the phase structure that applies them.
 
 ## Entry decision
 
@@ -37,7 +37,7 @@ A unified procedure for verifying code quality and choosing algorithmic approach
 
 ### Step 2.1. Choose the algorithmic strategy
 
-- Pick exactly one primary strategy by problem shape, using the decision table in `docs/techniques.md`:
+- Pick exactly one primary strategy by problem shape, using the decision table in `references/techniques.md`:
   - Small search space or need a correctness oracle: **brute force**.
   - Problem splits into independent subproblems: **divide and conquer**.
   - Overlapping subproblems with repeated recomputation: **dynamic programming**.
