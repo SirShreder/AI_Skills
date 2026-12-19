@@ -25,7 +25,8 @@ Runs directory layout:
 
 Gates (all must pass for exit 0):
     1. accuracy >= --accuracy-threshold
-    2. assertion pass rate >= --passrate-threshold
+    2. assertion pass rate >= --passrate-threshold (a run with zero
+       assertions cannot pass this gate)
     3. every trigger result has a non-null "actual" (otherwise abort)
     4. every eval has a readable with_skill.txt
     5. with --baseline-result: precision dropped by at most 0.10 (absolute)
@@ -79,9 +80,13 @@ MAX_PRECISION_DROP = 0.10
 # stored as 0.1000000000000001) does not fail the gate.
 EPSILON = 1e-9
 
-# Minimum recommended prompts per trigger list. The spec's "8-10" is
-# guidance, so fewer only produces an INFO line, never a failure.
-MIN_PROMPTS_GUIDANCE = 8
+# Recommended prompt ranges from the spec: should_trigger 8-10 and
+# should_not_trigger 2-3. Only counts below the lower bound produce an
+# INFO line; the ranges are not enforced.
+TRIGGER_GUIDANCE = {
+    "should_trigger": (8, 10),
+    "should_not_trigger": (2, 3),
+}
 
 # Number of prompt characters shown in the per-eval report lines.
 PROMPT_HEAD_CHARS = 60
@@ -186,8 +191,9 @@ class EvalResult:
         assertions_passed: Number that passed.
         status: "pass", "fail" or "not-run".
         failures: List of {"assertion_id", "reason"} dicts.
-        note: Why the eval was not run (empty otherwise). Kept out of the
-            JSON output.
+        note: Why the eval was not run (empty otherwise). Omitted from
+            as_dict(), but copied into each failure's reason in the not-run
+            path.
     """
 
     id: int
@@ -234,13 +240,13 @@ def is_number(value):
         value: Any object.
 
     Returns:
-        True for finite numbers; False for bools, NaN and infinities.
+        True for finite numbers (ints of any size); False for bools, NaN and infinities.
     """
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True  # ints are always finite, however large
+    return isinstance(value, float) and math.isfinite(value)
 
 
 def is_unit(value):
@@ -277,7 +283,8 @@ def ratio(numerator, denominator):
     Returns:
         numerator / denominator, or 1.0 when the denominator is zero.
         Precision, recall and the pass rate are 1.0 when their denominator
-        is empty.
+        is empty. Callers must not treat that 1.0 as a passed gate: a zero
+        denominator means there was nothing to measure.
     """
     return numerator / denominator if denominator else 1.0
 
@@ -295,6 +302,18 @@ def gate(value, threshold):
     return "pass" if value >= threshold else "fail"
 
 
+def _collapse(text):
+    """Collapse all whitespace runs in text to single spaces.
+
+    Args:
+        text: Any object; converted with str().
+
+    Returns:
+        The text with whitespace collapsed to single spaces.
+    """
+    return " ".join(str(text).split())
+
+
 def clip(text, limit=80):
     """Shorten text to one line of at most limit characters.
 
@@ -305,7 +324,7 @@ def clip(text, limit=80):
     Returns:
         The text with whitespace collapsed, truncated with "..." if needed.
     """
-    text = " ".join(str(text).split())
+    text = _collapse(text)
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
@@ -318,7 +337,7 @@ def prompt_head(prompt):
     Returns:
         The prompt with whitespace collapsed, cut to PROMPT_HEAD_CHARS.
     """
-    return " ".join(prompt.split())[:PROMPT_HEAD_CHARS]
+    return _collapse(prompt)[:PROMPT_HEAD_CHARS]
 
 
 def resolve(value):
@@ -408,8 +427,13 @@ def evals_problems(data):
             seen.add(ev["id"])
         if not isinstance(ev.get("prompt"), str):
             problems.append(f"{label}.prompt must be a string")
-        if not isinstance(ev.get("assertions", []), list):
+        assertions = ev.get("assertions", [])
+        if not isinstance(assertions, list):
             problems.append(f"{label}.assertions must be an array")
+        else:
+            for j, a in enumerate(assertions):
+                if not isinstance(a, dict):
+                    problems.append(f"{label}.assertions[{j}] must be an object")
     return problems
 
 
@@ -618,7 +642,8 @@ def compute_trigger_metrics(results):
     """Compute accuracy, precision and recall from trigger results.
 
     Args:
-        results: Result dicts whose "actual" values are all non-null.
+        results: Result dicts whose "actual" values are all non-null. Must be
+            non-empty; the loader rejects an empty result set.
 
     Returns:
         A dict with total, correct, accuracy, precision and recall.
@@ -766,7 +791,12 @@ def _search_in_process(pattern, text):
     ctx = multiprocessing.get_context("spawn")
     recv, send = ctx.Pipe(duplex=False)
     proc = ctx.Process(target=_regex_worker, args=(pattern, text, send), daemon=True)
-    proc.start()
+    try:
+        proc.start()
+    except OSError as e:
+        send.close()
+        recv.close()
+        raise re.error(f"cannot run regex worker: {e}")
     send.close()  # the parent keeps only the receive end
     proc.join(REGEX_TIMEOUT_SECONDS)
     if proc.is_alive():
@@ -801,8 +831,7 @@ def timed_search(pattern, text):
         text: Text to search.
 
     Returns:
-        Under the alarm path, the match object or None like re.search.
-        Under the process path, a bool ("pattern matched").
+        True if the pattern matched, False otherwise (both paths).
 
     Raises:
         RegexTimeout: If matching exceeds REGEX_TIMEOUT_SECONDS.
@@ -810,8 +839,9 @@ def timed_search(pattern, text):
 
     Side effects:
         Under the alarm path, temporarily installs a SIGALRM handler and an
-        interval timer and restores both afterwards. Under the process path,
-        spawns one short-lived daemon process per call.
+        interval timer and restores the previous handler and timer
+        afterwards. Under the process path, spawns one short-lived daemon
+        process per call.
     """
     if HAS_ALARM:
         try:
@@ -821,11 +851,12 @@ def timed_search(pattern, text):
             # the process path.
             pass
         else:
+            previous_timer = signal.getitimer(signal.ITIMER_REAL)
             signal.setitimer(signal.ITIMER_REAL, REGEX_TIMEOUT_SECONDS)
             try:
-                return re.search(pattern, text)
+                return re.search(pattern, text) is not None
             finally:
-                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.setitimer(signal.ITIMER_REAL, previous_timer)
                 signal.signal(signal.SIGALRM, previous)
     return _search_in_process(pattern, text)
 
@@ -921,10 +952,10 @@ def score_file_reference(value, output, ctx, label):
                 return True, ""
     except (OSError, ValueError, RuntimeError) as e:
         return False, f"scoring error: cannot resolve path: {e}"
-    return False, (
-        f"path does not exist (tried skill directory: {tried[0]}; "
-        f"tried working directory: {tried[1]})"
+    tried_text = "; ".join(
+        f"tried {base}: {target}" for base, target in zip(ctx.bases, tried)
     )
+    return False, f"path does not exist ({tried_text})"
 
 
 # Dispatch table from assertion type to scorer. Each scorer takes
@@ -1213,9 +1244,10 @@ def cmd_score(args):
         )
 
     notes = [
-        f"INFO: {key} has {len(doc[key])} prompt(s); guidance is 8-10, not enforced"
+        f"INFO: {key} has {len(doc[key])} prompt(s); guidance is "
+        f"{TRIGGER_GUIDANCE[key][0]}-{TRIGGER_GUIDANCE[key][1]}, not enforced"
         for key, _ in TRIGGER_SOURCES
-        if len(doc[key]) < MIN_PROMPTS_GUIDANCE
+        if len(doc[key]) < TRIGGER_GUIDANCE[key][0]
     ]
     notes.extend(stale_results_notes(doc, results))
     trig = compute_trigger_metrics(results)
@@ -1232,10 +1264,18 @@ def cmd_score(args):
     notes.extend(f"INFO: {i}" for i in infos)
 
     acc_thr, pass_thr = args.accuracy_threshold, args.passrate_threshold
+    # A zero-assertion run has nothing to measure: its gate cannot pass,
+    # even though ratio() reports 1.0 for the empty denominator.
+    pass_gate = "fail" if total == 0 else gate(pass_rate, pass_thr)
     reasons = []
     if gate(trig["accuracy"], acc_thr) == "fail":
         reasons.append(f"accuracy {trig['accuracy']:.3f} below threshold {acc_thr:.2f}")
-    if gate(pass_rate, pass_thr) == "fail":
+    if total == 0:
+        reasons.append(
+            "assertion pass-rate gate cannot pass with zero assertions; "
+            "define assertions or record human acceptance for qualitative outputs"
+        )
+    elif pass_gate == "fail":
         reasons.append(f"assertion pass rate {pass_rate:.3f} below threshold {pass_thr:.2f}")
     not_run = [str(e.id) for e in evals if e.status == "not-run"]
     if not_run:
@@ -1268,7 +1308,7 @@ def cmd_score(args):
             "passed": passed,
             "pass_rate": pass_rate,
             "threshold": pass_thr,
-            "gate": gate(pass_rate, pass_thr),
+            "gate": pass_gate,
             "evals": [e.as_dict() for e in evals],
         },
         "baseline_delta": delta,
@@ -1349,5 +1389,7 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as exc:
+        import traceback
         sys.stderr.write(f"error: unexpected failure: {exc}\n")
+        traceback.print_exc()
         sys.exit(1)

@@ -1,0 +1,52 @@
+# Eval Execution
+
+- **MUST** orchestrate every model call.
+- For each fidelity eval, run the prompt twice in subagents: once with the skill installed, once without (or against a snapshot of the previous version if improving an existing skill).
+- For each trigger prompt, **MUST** run a fresh subagent.
+- **MUST** derive `actual` from the observed selection: `trigger` for the skill under test, otherwise `silent`.
+- **MUST NOT** infer `actual` from the skill's frontmatter or description alone.
+- If natural discovery is unavailable, **MUST** use description-routing tests with verbatim descriptions of all installed skills plus the skill under test.
+- Definition: A literal reply is the exact user-facing response for the current turn.
+- The child under test **MUST** reply with the literal reply for the current turn.
+- When simulating user responses, the child under test **MUST** ask one skill question at a time.
+- When simulating user responses, the orchestrating agent **MUST** supply a simulated user answer to each skill question in sequence.
+- When simulating user responses, the orchestrating agent **MUST NOT** supply an answer to a later question before the skill asks it.
+- The child under test **MUST NOT** include a requirements block in its output unless it is part of the literal reply for the current turn.
+- The child under test **MUST NOT** include a phase summary in its output unless it is part of the literal reply for the current turn.
+- The child under test **MUST NOT** include a complete artifact draft in its output unless it is part of the literal reply for the current turn and the current turn is not a Phase 1 pre-confirmation turn.
+- The child under test **MUST NOT** include a session summary in its output unless it is part of the literal reply for the current turn.
+- The child under test **MUST NOT** include a status report in its output unless it is part of the literal reply for the current turn.
+- The child under test **MUST NOT** include resume notes in its output unless it is part of the literal reply for the current turn.
+- Record every run into a runs directory: `scripts/run_evals.py init --skill-path <install_root>/<name>/ --runs-dir <runs dir>` creates it from the skill's `evals/evals.json`; the script's docstring defines the layout to fill in. **MUST NOT** invent a recording format.
+- **MUST** treat `run_evals.py init` and `run_evals.py score` as skill-creator authoring tooling, not runtime dependencies of the created skill.
+- Score the recorded runs with `scripts/run_evals.py score --skill-path <install_root>/<name>/ --runs-dir <runs dir>`.
+If the skill's found root is the staging root:
+
+- **MUST** check whether `<install_root>/<name>/` exists before the runs.
+- If `<install_root>/<name>/` does not exist, **MUST** temporarily install `<staging_root>/<name>/` at `<install_root>/<name>/` before the runs.
+- **MAY** use a copy for temporary installation.
+- **MAY** use a symlink for temporary installation.
+- If the current eval-execution invocation created the temporary installation, **MUST** remove it when scoring completes or the runs are aborted, whichever comes first.
+- If `<install_root>/<name>/` exists and the current invocation did not create it, **MUST** verify it matches `<staging_root>/<name>/` before the runs.
+- If `<install_root>/<name>/` differs from `<staging_root>/<name>/`, **MUST NOT** run against it.
+- If `<install_root>/<name>/` differs from `<staging_root>/<name>/`, **MUST** ask the user whether to remove the stale copy, rename it, or abort the runs.
+- Definition: The total is the number of prompts in the trigger set.
+- Definition: A class count is the number of prompts in that trigger class.
+- Definition: The split divides the trigger set into the training set and the held-out set.
+- Each set **MUST** contain at least five prompts.
+- Each set **MUST** contain `should_trigger` examples.
+- Each set **MUST** contain `should_not_trigger` examples.
+- **MUST** return to Phase 1, Question 2 when the total is fewer than ten.
+- **MUST** return to Phase 1, Question 2 when `should_trigger` has fewer than two prompts.
+- **MUST** return to Phase 1, Question 2 when `should_not_trigger` has fewer than two prompts.
+- When the total is at least ten, the training set **MUST** contain `floor(total / 2)` prompts.
+- Each class's training quota **MUST** be computed as `class count × training size / total`.
+- Each class **MUST** receive the floor of its training quota as its initial training allocation.
+- Definition: With two trigger classes, at most one training seat remains unfilled after flooring.
+- If one seat remains unfilled with a unique largest fractional remainder, it **MUST** be assigned to the class with that remainder.
+- If one seat remains unfilled with tied largest remainders, the unfilled seat **MUST** be assigned to `should_trigger`.
+- Each class's remaining prompts **MUST** be assigned to the held-out set.
+- Run and record the two sets in separate runs directories and score them separately — `score` computes accuracy over every trigger result in the directory it is given.
+- After `run_evals.py init`, **MUST** filter each runs directory's `trigger_results.json` to its assigned prompt set.
+- **MUST** record `with_skill.txt` fidelity outputs in every runs directory that will be scored.
+- **MUST** verify the filtered prompt set before scoring and treat only the resulting subset mismatch as an expected warning.

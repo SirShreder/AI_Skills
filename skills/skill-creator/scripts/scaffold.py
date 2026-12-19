@@ -8,17 +8,26 @@ skeleton from assets/SKILL.md.tmpl and then runs validate.py on it.
 Workflow:
     1. Validate --name, --description and --title before touching the disk,
        so bad input fails fast without invoking the validator.
-    2. Read assets/SKILL.md.tmpl and confirm it holds all three
-       placeholders (SKILL_NAME, SKILL_TITLE, SKILL_DESCRIPTION).
+    2. Read SKILL.md.tmpl from the template directory (default: assets/)
+       and confirm it holds all three placeholders (SKILL_NAME, SKILL_TITLE,
+       SKILL_DESCRIPTION).
     3. Refuse to overwrite an existing target unless --force is given.
     4. Build the skill in a hidden staging directory and swap it into place.
     5. Run validate.py with "--stage scaffold" and report its verdict.
 
+--check-name mode:
+    With --check-name <name> the script only reports whether
+    <skills-root>/<name> is free. It validates the name, prints
+    "free: <path>" or "exists: <path>", and never writes anything or invokes
+    the validator. --description is not required in this mode. Run it once
+    per root; the caller combines the two verdicts.
+
 Architecture decisions made during design:
     * The script writes only SKILL.md and the optional directories the
-      caller asked for. It never creates evals/. The calling agent owns that
-      directory because only it knows the manifest contents; with --force an
-      existing evals/evals.json is carried over into the new tree.
+      caller asked for. It never creates evals/ from scratch; the calling
+      agent owns that directory because only it knows the manifest contents.
+      With --force an existing evals/evals.json is carried over into the new
+      tree, which creates evals/ only for that copy.
     * --skills-root is required and has no default, and there is no --scope
       option. A fallback location would be a second source of truth for the
       write path and could silently write somewhere the caller did not mean.
@@ -33,9 +42,10 @@ Architecture decisions made during design:
       2 always means "target directory already exists".
 
 Exit codes:
-    0  success (validator passed, was skipped, or was not found)
+    0  success (validator passed, was skipped, or was not found), or the
+       --check-name target is free
     1  invalid input or a filesystem error
-    2  target directory already exists and --force was not given
+    2  target directory already exists (with --check-name: the name is taken)
     3  template unreadable or missing a placeholder
     4  validator ran and exited non-zero
 
@@ -68,6 +78,12 @@ PLACEHOLDERS = ("{{SKILL_NAME}}", "{{SKILL_TITLE}}", "{{SKILL_DESCRIPTION}}")
 # contain "{{SKILL_NAME}}"), and to find which placeholders a template has.
 PLACEHOLDER_RE = re.compile(r"\{\{SKILL_(?:NAME|TITLE|DESCRIPTION)\}\}")
 
+# Matches a whole HTML comment on its own lines, including one newline on
+# each side. Used to strip the authoring comment from SKILL.md.tmpl so it
+# never reaches a generated SKILL.md. Non-greedy, so each match stops at
+# the first "-->".
+AUTHORING_COMMENT_RE = re.compile(r"\r?\n<!--.*?-->\r?\n", re.DOTALL)
+
 # Characters allowed in a skill name: lowercase ASCII letters, digits and
 # hyphens. Applied with fullmatch(); an anchored "^...$" pattern would let a
 # name with a trailing newline slip through. Hyphen placement and length are
@@ -75,7 +91,8 @@ PLACEHOLDER_RE = re.compile(r"\{\{SKILL_(?:NAME|TITLE|DESCRIPTION)\}\}")
 NAME_RE = re.compile(r"[a-z0-9-]+")
 
 # Optional subdirectories: (argparse attribute, directory name). Only the
-# ones the caller requested are created; evals/ is deliberately absent.
+# ones the caller requested are created; evals/ is never an optional
+# directory (it is only carried over under --force, see write_skeleton).
 OPTIONAL_DIRS = (
     ("with_references", "references"),
     ("with_scripts", "scripts"),
@@ -236,6 +253,40 @@ def derive_title(name):
     return " ".join(w[:1].upper() + w[1:] for w in name.split("-") if w)
 
 
+def check_name(name, skills_root):
+    """Report whether a skill name is free under a skills root.
+
+    Args:
+        name: The proposed skill name.
+        skills_root: The skills root whose <name>/ entry is tested.
+
+    Returns:
+        EXIT_INVALID when the name fails a naming rule or the root does not
+        exist, EXIT_EXISTS when something already sits at
+        <skills_root>/<name>, EXIT_OK when the name is free.
+
+    Side effects:
+        Prints "exists: <path>" or "free: <path>" to stdout, or the problems
+        to stderr. Never writes anything and never runs the validator.
+    """
+    problems = validate_name(name)
+    if problems:
+        for prob in problems:
+            err(prob)
+        return EXIT_INVALID
+    # A missing root must not read as "every name is free": scaffold would
+    # happily create the mistyped root later, so report it here instead.
+    if not skills_root.is_dir():
+        err(f"skills root does not exist: {skills_root}")
+        return EXIT_INVALID
+    target = skills_root / name
+    if path_exists(target):
+        sys.stdout.write(f"exists: {target}\n")
+        return EXIT_EXISTS
+    sys.stdout.write(f"free: {target}\n")
+    return EXIT_OK
+
+
 def missing_placeholders(template):
     """List the required placeholders absent from a template.
 
@@ -263,6 +314,9 @@ def render_skill_md(template, name, title, description):
     Returns:
         The finished SKILL.md text, newline-terminated.
     """
+    # Strip the template's authoring comment so it never reaches a
+    # generated SKILL.md, whichever path produced the file.
+    template = AUTHORING_COMMENT_RE.sub("", template)
     # Normalise CRLF/CR first so the YAML stays valid on every platform.
     desc = description.replace("\r\n", "\n").replace("\r", "\n")
     # Indent continuation lines so they stay inside the folded scalar
@@ -314,7 +368,8 @@ def write_skeleton(target, content, optional_dirs):
     Side effects:
         Creates the skills root if needed, then the skill directory. Hidden
         ".<name>.new-*" and ".<name>.old-*" siblings exist only transiently.
-        Never creates evals/.
+        Creates evals/ only to carry over an existing evals/evals.json
+        under --force; otherwise never creates it.
     """
     parent = target.parent
     parent.mkdir(parents=True, exist_ok=True)
@@ -416,15 +471,22 @@ def build_parser():
         the write location explicitly.
     """
     p = ArgParser(description="Create a new agent skill skeleton.")
-    p.add_argument("--name", required=True)
-    p.add_argument("--description", required=True)
+    p.add_argument("--name", default=None)
+    p.add_argument("--description", default=None)
+    # Optional value: "--check-name <name>" names the target directly;
+    # a bare "--check-name" falls back to --name.
+    p.add_argument("--check-name", nargs="?", const=True, default=False,
+                   metavar="NAME")
     p.add_argument("--with-references", action="store_true")
     p.add_argument("--with-scripts", action="store_true")
     p.add_argument("--with-assets", action="store_true")
     p.add_argument("--title", default=None)
     p.add_argument("--skills-root", required=True)
-    p.add_argument("--template-dir", default=None)
-    p.add_argument("--validator", default=None)
+    p.add_argument(
+        "--template-dir",
+        default=None,
+        help="override the template directory for test runs; default: assets/ at the skill root",
+    )
     p.add_argument("--no-validator", action="store_true")
     p.add_argument("--force", action="store_true")
     return p
@@ -446,7 +508,20 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     script_dir = Path(__file__).resolve().parent
 
+    if args.check_name:
+        name = args.check_name if isinstance(args.check_name, str) else args.name
+        if not name:
+            err("--check-name requires a name (or pass one via --name)")
+            return EXIT_INVALID
+        return check_name(name, resolve_path(args.skills_root))
+
     # Validate before any write so invalid input never touches the disk.
+    if args.name is None:
+        err("--name is required")
+        return EXIT_INVALID
+    if args.description is None:
+        err("--description is required unless --check-name is given")
+        return EXIT_INVALID
     problems = validate_name(args.name) + validate_description(args.description)
     if args.title is not None:
         problems += validate_title(args.title)
@@ -457,7 +532,7 @@ def main(argv=None):
 
     skills_root = resolve_path(args.skills_root)
     template_dir = resolve_path(args.template_dir or script_dir.parent / "assets")
-    validator = resolve_path(args.validator or script_dir / "validate.py")
+    validator = resolve_path(script_dir / "validate.py")
 
     template_path = template_dir / "SKILL.md.tmpl"
     try:

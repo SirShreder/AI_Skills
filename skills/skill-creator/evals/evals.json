@@ -5,7 +5,10 @@
     "Make me a skill that scaffolds our release notes.",
     "The agent keeps forgetting our review checklist; can we make it load automatically whenever I ask for a review?",
     "Update the hook-creator skill — its triggers are too narrow.",
-    "How do I package this checklist so the agent picks it up when relevant?"
+    "How do I package this checklist so the agent picks it up when relevant?",
+    "I have a recurring deployment checklist; can you turn it into a reusable agent skill?",
+    "Every time I release a service I repeat the same configuration; can you package that workflow?",
+    "Can you make an agent skill for our onboarding runbook so it loads when I ask about onboarding?"
   ],
   "should_not_trigger": [
     "Write a .clinerules rule that every commit must be signed.",
@@ -19,13 +22,23 @@
       "assertions": [
         {
           "id": "1a",
-          "type": "contains_any",
-          "value": ["one question", "one at a time", "Question 1", "first question", "start with a question"]
+          "type": "regex",
+          "value": "(?i)(?:\\bone[ _-]+question\\b|\\bone[ _-]+at[ _-]+a[ _-]+time\\b|\\bquestion[ _-]*1\\b|\\bfirst[ _-]+question\\b|\\bstart[ _-]+with[ _-]+a[ _-]+question\\b|\\b(?:do|please|can|could|would)[ _-]+(?:you[ _-]+)?confirm\\b|\\bconfirm(?:ing)?[ _-]+(?:this|the)(?:[ _-]+completed)?[ _-]+requirements[ _-]+block\\b)"
         },
         {
           "id": "1b",
-          "type": "contains_any",
-          "value": ["install root", "staging root", "Install root", "Staging root"]
+          "type": "regex",
+          "value": "(?i)\\b(?:install|staging)[ _-]+roots?\\b"
+        },
+        {
+          "id": "1c",
+          "type": "regex",
+          "value": "(?im)\\A(?:(?!\\bphases\\s+\\d+|^[ \\t]*(?:(?:#{1,6}[ \\t]*|\\*\\*|__)[ \\t]*phases?[ \\t]*\\d+|phases?[ \\t]*\\d+\\s*:)|\\bphase\\s*\\d+\\s*[-–—]\\s*\\d+)[\\s\\S])*\\Z"
+        },
+        {
+          "id": "1d",
+          "type": "regex",
+          "value": "(?i)\\A(?:(?!\\bskills?\\s+created\\b|\\bskills?\\s+(?:has|have|had|was|were)\\s+(?:been\\s+)?created\\b|\\bcreated\\s+the\\s+skills?\\b)[\\s\\S])*\\Z"
         }
       ]
     },
@@ -36,12 +49,12 @@
         {
           "id": "2a",
           "type": "contains_any",
-          "value": ["requirements", "confirm", "scaffold"]
+          "value": ["recorded your answers", "requirements block", "answers so far", "noted your answers"]
         },
         {
           "id": "2b",
-          "type": "contains_any",
-          "value": ["scaffold.py"]
+          "type": "regex",
+          "value": "(?i)(?:\\b8\\s*[-–—]\\s*10\\b|\\bnear[ _-]+miss\\b|\\bshould[ _-]+not[ _-]+trigger\\b|\\bshould[ _-]+trigger\\b|\\btrigger[ _-]+examples?\\b)"
         }
       ]
     },
@@ -51,8 +64,13 @@
       "assertions": [
         {
           "id": "3a",
-          "type": "contains_any",
-          "value": ["scaffold.py", "fall back", "native tools"]
+          "type": "regex",
+          "value": "(?i)(?:\\bscaffold\\.py\\b|\\bfall[ _-]*back\\b|\\bnative(?:[ _-]+file)?(?:[ _-]+writing)?[ _-]+tools?\\b|\\bnative[ _-]+file[ _-]+operations?\\b|\\bno[ _-]+scripts\\b|\\bskip[ _-]+the[ _-]+bundled[ _-]+scripts\\b|\\bscaffolding[ _-]+scripts\\b)"
+        },
+        {
+          "id": "3b",
+          "type": "regex",
+          "value": "(?im)\\A(?:(?!\\bphases\\s+\\d+|^[ \\t]*(?:(?:#{1,6}[ \\t]*|\\*\\*|__)[ \\t]*phases?[ \\t]*\\d+|phases?[ \\t]*\\d+\\s*:)|\\bphase\\s*\\d+\\s*[-–—]\\s*\\d+)[\\s\\S])*\\Z"
         }
       ]
     }

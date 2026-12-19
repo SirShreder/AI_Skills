@@ -12,7 +12,7 @@ Checks, in output order:
                    kebab-case, 1-64 characters
     B  description field present, 1-1024 characters, no angle brackets,
                    contains "Use when" and "Do not use" (case-sensitive)
-    C  body        SKILL.md body is within --body-budget lines
+    C  body        SKILL.md body is within BODY_BUDGET (500) lines
     D  evals       evals/evals.json exists, parses, has the expected
                    top-level shape, matches the frontmatter name, uses only
                    allowed assertion types, and has well-formed eval entries
@@ -66,11 +66,19 @@ EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
 # Top-level evals.json keys that must be arrays of strings (check D3).
 LIST_OF_STR_FIELDS = ("should_trigger", "should_not_trigger")
 
+# Maximum allowed SKILL.md body lines (check C1). Always 500; there is no
+# CLI override — the workflow and scaffold.py never pass one.
+BODY_BUDGET = 500
+
 # Optional directories checked in group E, as (check id, directory name,
 # severity when empty at the full stage). references/ and scripts/ fail when empty;
 # assets/ is valid empty and only warns. At the scaffold stage every empty
 # directory is downgraded to a warning (see check_optional_dirs).
-OPTIONAL_DIRS = (("E1", "references", "fail"), ("E2", "scripts", "fail"), ("E3", "assets", "warn"))
+OPTIONAL_DIRS = (
+    ("E1", "references", "fail"),
+    ("E2", "scripts", "fail"),
+    ("E3", "assets", "warn"),
+)
 
 # Kebab-case skill name: lowercase letters/digits separated by single
 # hyphens, so no leading, trailing or consecutive hyphens (check A3). Used
@@ -100,6 +108,9 @@ INLINE_CODE_RE = re.compile(
 
 # Inline Markdown link or image: group 1 is the text, group 2 the target
 # (angle-bracketed targets allowed), with an optional quoted title ignored.
+# Limitation: a target containing balanced parentheses (for example
+# [label](foo(bar).md)) is truncated at the first ")", which can cause a
+# false F1 missing-file failure. Such links are rare in SKILL.md files.
 LINK_RE = re.compile(
     r'!?\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^)\s]*)(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)'
 )
@@ -151,7 +162,7 @@ class Report:
         Args:
             ids: Iterable of check ids that cannot run.
             reason: Why they were skipped. SKIP lines are printed but count
-                as neither pass, fail nor informational.
+                in none of the pass, fail, info or warn categories.
         """
         for check_id in ids:
             self.add(check_id, "skip", reason)
@@ -284,11 +295,15 @@ def parse_scalar(index, val):
 
     Returns:
         The scalar text: quotes removed and simple escapes undone for quoted
-        values, trailing " # comment" removed for plain values.
+        values, trailing " # comment" removed for plain values. A plain value
+        that is only a comment (starts with "#") is an empty scalar.
 
     Raises:
         FrontmatterError: If a quoted value is malformed or spans lines.
     """
+    if val.startswith("#"):
+        # A comment-only value is an empty (null) scalar in YAML.
+        return ""
     if val[0] in "'\"":
         match = QUOTED_RE.match(val)
         if not match:
@@ -453,9 +468,9 @@ def check_description(report, skill):
         report.add("B1", "fail", "description field missing")
         report.skip(group, "description field missing")
         return
-    desc = skill.frontmatter["description"]
+    desc = skill.frontmatter["description"].strip()
     report.add("B1", "pass", "description field present")
-    report.range_check("B2", "description length", len(desc.strip()), 1, 1024)
+    report.range_check("B2", "description length", len(desc), 1, 1024)
     bad = [ch for ch in "<>" if ch in desc]
     if bad:
         report.add("B3", "fail", "description contains " + " and ".join(bad))
@@ -474,7 +489,8 @@ def check_body_budget(report, body_lines, budget):
     Args:
         report: Report receiving the C1 line.
         body_lines: Body lines, or None if the body is unavailable.
-        budget: Maximum allowed number of lines (--body-budget).
+        budget: Maximum allowed number of lines; BODY_BUDGET in production,
+        kept as a testing seam.
     """
     if body_lines is None:
         report.add("C1", "skip", "body unavailable")
@@ -600,7 +616,9 @@ def check_evals(report, root, stage, fm_name):
 
     try:
         if read_error is not None:
-            raise ValueError(f"cannot read file: {read_error}")
+            report.add("D2", "fail", f"cannot read evals.json: {read_error}")
+            report.skip(rest[1:], "evals.json did not parse")
+            return
         data = json.loads(text)
     except (ValueError, RecursionError) as e:
         report.add("D2", "fail", f"evals.json is not valid JSON: {e}")
@@ -836,7 +854,7 @@ def run_checks(root, stage, budget):
     Args:
         root: The resolved skill directory.
         stage: "scaffold" or "full".
-        budget: Body line budget for C1.
+        budget: Body line budget for C1 (BODY_BUDGET in production; testing seam).
 
     Returns:
         The populated Report.
@@ -867,8 +885,9 @@ def render_text(report, summary, code):
     """
     lines = [f"[{c.severity.upper()}] {c.id} {c.message}" for c in report.checks]
     lines.append(
-        "Summary: {passed} passed, {failed} failed, {informational} informational, "
-        "{warned} warned, {skipped} skipped.".format(**summary)
+        f"Summary: {summary['passed']} passed, {summary['failed']} failed, "
+        f"{summary['informational']} informational, {summary['warned']} warned, "
+        f"{summary['skipped']} skipped."
     )
     lines.append(f"Exit: {code}")
     return "\n".join(lines) + "\n"
@@ -897,12 +916,11 @@ def build_parser():
     """Create the command-line parser.
 
     Returns:
-        An ArgParser for --path, --stage, --body-budget and --json.
+        An ArgParser for --path, --stage and --json.
     """
     p = ArgParser(description="Validate an agent skill directory (read-only).")
     p.add_argument("--path", required=True)
     p.add_argument("--stage", choices=("scaffold", "full"), default="full")
-    p.add_argument("--body-budget", type=int, default=500)
     p.add_argument("--json", action="store_true", dest="as_json")
     return p
 
@@ -930,7 +948,7 @@ def main(argv=None):
         sys.stderr.write(f"error: path does not exist or is not a directory: {root}\n")
         return 1
 
-    report = run_checks(root, args.stage, args.body_budget)
+    report = run_checks(root, args.stage, BODY_BUDGET)
     summary = report.summary()
     code = 1 if summary["failed"] else 0
     out = (render_json(root, args.stage, report, summary, code) if args.as_json
@@ -947,5 +965,7 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as exc:
+        import traceback
         sys.stderr.write(f"error: unexpected failure: {exc}\n")
+        traceback.print_exc()
         sys.exit(1)

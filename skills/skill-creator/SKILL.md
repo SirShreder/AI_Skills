@@ -26,7 +26,7 @@ Every skill-creation session follows five phases. **MUST NOT** skip a phase or a
 **MUST NOT** confuse them:
 
 - The **skill-creator's own** `assets/` directory holds two static skeletons, `SKILL.md.tmpl` and `evals.json.tmpl`. Who reads each is listed in "Bundled Resources". These are internals of this skill.
-- A **created skill's** `assets/` directory holds static resources the new skill ships — document templates, configuration templates, images, or data files. It is created only if the guided interview justifies it, and it is left empty for the user to populate.
+- A **created skill's** `assets/` directory holds the new skill's own static resources. It is created only if the guided interview justifies it.
 
 The scaffold script **never** copies the skill-creator's internal skeletons into a created skill's `assets/` directory. When in doubt which `assets/` is meant, name the owner: "skill-creator's own" or "created skill's".
 
@@ -58,10 +58,12 @@ Ask **one question at a time**.
 - Adapt later questions based on earlier answers.
 - When re-entering this phase for a refinement (see Phase 5, Step 5), re-ask only the questions the requested change touches; carry the rest of the confirmed requirements block forward unchanged.
 - **MUST NOT** dump a questionnaire.
+- If the user supplies an answer to a Phase 1 question, the agent **MUST** use that answer for the corresponding requirements-block field.
+- The agent **MUST NOT** re-ask a Phase 1 question whose answer the user already supplied.
 
 Throughout the interview you build a **requirements block** — a short running summary of decisions and extracted answers. It is not a file on disk. It is presented to the user for confirmation at the end of Phase 1, and the confirmed block is the single input to Phase 2. Later phases update the block in place when a decision changes (for example, the `final_location` recorded in Phase 5).
 
-**Before asking anything, establish two roots.** Look for them in this precedence order, and announce which source each was taken from.
+**Before Question 1, establish and announce both roots.** Do not skip Step 1 or ask Question 2 before Question 1 is answered. Look for them in this precedence order, and announce which source each was taken from.
 
 ### Step 1. Read the workspace documentation (primary)
 
@@ -75,6 +77,7 @@ Look for an **install root** (the directory the agent discovers skills from, suc
 - Extract the values as written.
 - Do not expect a particular format.
 - If two sources declare a root and they disagree, **MUST** prefer the stable-facts source and note the disagreement in the requirements block.
+- If the disagreeing sources have the same stability class, **MUST** ask the user to resolve the disagreement.
 
 **MUST NOT** audit, reformat, or add to workspace documentation.
 
@@ -85,36 +88,32 @@ Look for an **install root** (the directory the agent discovers skills from, suc
 
 If the workspace documentation does not declare one or both roots, **MUST** ask directly for each root it does not declare.
 
+- If a declared root is not an existing directory, **MUST** treat it as undeclared.
+
 - **MUST NOT** guess from the filesystem.
 - A workspace may have several populated skill directories.
 - Which one is "the install root" is a convention, not a fact the AI can infer.
 
-Propose these defaults to make confirmation cheap:
-
-- **Install root:** `.agents/skills/` or the agent's documented default skill directory.
-- **Staging root:** `./skills/`.
-
-Present the proposal, ask the user to confirm or override, and record the result as described in Step 4.
+Present a candidate for each undeclared root — for example, the current agent's conventional skill directory — ask the user to confirm or override it, and record the result as described in Step 4.
 
 ### Step 3. Questions to ask, in order
 
-1. **Problem and audience.** What specific problem should the skill solve, and who is the target user (beginner, advanced, expert)?
-2. **Trigger phrasing.** When should the agent load this skill? Ask for 3–5 example user requests that *should* trigger it, and 2–3 that *should not* (near-misses from adjacent tools or skills).
+1. **Problem and trigger scenario.** What specific problem should this skill solve, and in what exact situation will a user ask for it?
+2. **Trigger phrasing.** When should the agent load this skill? Ask for 8–10 example user requests that *should* trigger it. In a separate follow-up, ask for 2–3 example user requests that *should not* trigger it, from adjacent tools or skills. Do not skip either request when the user supplies only a general trigger phrase.
 3. **Steps.** Ask the user to describe the workflow once end-to-end, then confirm the order of steps.
 4. **Prerequisites and dependencies.** Does the skill require MCP servers, CLIs, packages, or network access? If yes, note them; the user is responsible for the runtime.
 5. **Optional resources.** Does the workflow need reference material too detailed for `SKILL.md` (`references/`), reusable resources such as file-shaped outputs (`assets/`), or executable logic that prose cannot reproduce reliably (`scripts/`)?
-6. **Success criteria.** How will the user know the skill worked? This seeds the fidelity assertions in Phase 4.
+6. **Success criteria.** What concrete artifact, state change, or output proves the skill worked? This seeds the fidelity assertions in Phase 4.
 7. **Skill name.** Based on the gathered answers, suggest a name for the skill (kebab-case, 1–64 chars). While forming suggestions, check `<install_root>/` and `<staging_root>/` and exclude names already in use there; if a closely matching skill exists, mention it as a refinement candidate. Offer the suggestions and let the user pick one or type a name manually.
 
-Names suggested in Question 7 are checked against both roots as they are formed; a picked refinement candidate or a manually typed name MUST still pass the checks below.
+Names suggested in Question 7 are checked against both roots as they are formed; a picked refinement candidate or a manually typed name **MUST** still pass the checks below.
 
 - **MUST** check a manually typed name against `<install_root>/<name>/` and `<staging_root>/<name>/` before accepting it.
-- If the name exists under either root, **MUST** ask the user to choose one of:
-  - **(a) Refine** the existing skill.
-  - **(b) Choose another name.** The new name is treated as manually typed.
-  - **(c) Replace** the existing skill. The decision is recorded now; the existing skill **MUST NOT** be modified or deleted before Phase 4 Step 6 passes.
-- If both roots contain a skill with the chosen name, **MUST** ask which one the choice applies to.
-- **MUST NOT** merge.
+- Run `scripts/scaffold.py --check-name <name> --skills-root <root>` once per root (`install_root`, then `staging_root`) for every candidate or manually typed name.
+- In that check, exit code 0 means the name is free, 2 means it is taken, and 1 means the name fails a naming rule or the root does not exist.
+- If exit code 1 reports a missing root, **MUST** return to Step 2.
+- If the name exists under either root, follow `references/name-collision.md` in the **skill-creator's own** references directory.
+- If no skill with the chosen name exists under either root, **MUST** record the existing-skill decision as `new name`.
 
 ### Step 4. Record the result
 
@@ -123,9 +122,9 @@ By the end of step 4, the requirements block **MUST** contain:
 - **Workspace roots** — `install_root` and `staging_root`, each with its source: the documentation file the value was read from, or `user`. Later phases pass the two values explicitly; they never re-derive them.
 - **Skill name** — **MUST** exactly match the directory name.
 - **Existing-skill decision** — `refine`, `new name`, or `replace`; for `refine` and `replace`, which root the existing skill is in.
-- **Problem and audience** — one sentence on the problem the skill solves and the target user, taken from the answer to Question 1.
+- **Problem and trigger scenario** — one sentence on the problem the skill solves and the exact situation a user asks for it, taken from the answer to Question 1.
 - **Trigger conditions** — populate the `description` field. This is the most critical output: it determines whether the agent ever loads the skill.
-- **MUST** draft the description to satisfy the validator's Group B checks — read the Group B section of `scripts/validate.py` before drafting.
+- **MUST** draft the description; the scaffold script validates it before writing.
 - **Procedural steps** — populate the `SKILL.md` body. These **MUST** come from the user or an authoritative source, never from assumptions.
 - **Prerequisites and dependencies** — any MCP servers, CLIs, packages, or network access the skill requires. These **MUST** appear in the SKILL.md body.
 - **Optional-resource decision** — from the user's answer to Question 5, record for each of `references/`, `assets/`, `scripts/` whether it is included or excluded, with a one-sentence justification taken from that answer. **MUST** exclude by default; **MUST** include only when the user named a concrete need.
@@ -143,14 +142,20 @@ By the end of step 4, the requirements block **MUST** contain:
 
 ### Step 5. Present and confirm
 
-Present the completed requirements block to the user — every output listed in Step 4, confirmed as recorded — and ask the user to confirm it. **MUST NOT** proceed to Phase 2 without confirmation.
+- **MUST** present the completed requirements block to the user.
+- **MUST** ask the user to confirm the requirements block.
+- **MUST NOT** proceed to Phase 2 without user confirmation.
+- **MUST NOT** produce a complete `SKILL.md` artifact draft before Phase 1 Step 5 confirmation.
+- **MUST NOT** treat a literal reply as an exception to the Phase 1 Step 5 artifact prohibition before confirmation.
+- **MUST NOT** include Phase 2–5 instructions in the Phase 1 reply.
 
 ## Phase 2: Scaffold
 
 Use the bundled `scripts/scaffold.py`.
 
 - **MUST NOT** improvise the structure with native file-writing tools by default.
-- **User declines the scripts.** If the user explicitly declines the bundled scripts, follow the "Fall back to native tools" option in Step 2's failure procedure — no script failure is required — and note the decision in the requirements block.
+- **User declines the scripts.** If the user explicitly declines the bundled scripts, follow the "Fall back to native tools" option in the **skill-creator's own** `references/scaffold-failure.md` — no script failure is required — and note the decision in the requirements block.
+- The decline affects scaffolding only: **MUST** continue the Phase 1 interview unchanged, one question at a time, and acknowledge the native-tools fallback in the next reply.
 
 ### Step 1. Prepare the target directory
 
@@ -165,30 +170,25 @@ What to prepare depends on the existing-skill decision recorded in Phase 1:
   - If the interview's optional-resource decision calls for a directory the existing skill lacks, create it with native tools and populate it — the script that would create it does not run.
 - **Replace (`replace`):**
   - **MUST NOT** scaffold over the existing directory.
-  - Before running the script, rename the existing `<root>/<name>/` — the root recorded in the requirements block — to `<root>/<name>.replaced/`.
-  - **MUST** fail the phase if `<root>/<name>.replaced/` already exists.
-  - Until Phase 4 Step 6 passes, `<root>/<name>.replaced/` is the intact original.
-  - If the session aborts, rename `<root>/<name>.replaced/` back to `<root>/<name>/`.
+  - Before running the script, rename the existing `<found root>/<name>/` — the root recorded with the existing-skill decision — to `<found root>/<name>.replaced/`.
+  - **MUST** fail the phase if `<found root>/<name>.replaced/` already exists.
+  - Until Phase 4 Step 6 passes, `<found root>/<name>.replaced/` is the intact original.
+  - If the session aborts, rename `<found root>/<name>.replaced/` back to `<found root>/<name>/`.
 
 ### Step 2. Run the script
 
-- Run `scripts/scaffold.py --name <skill name> --description <description from the requirements block> --skills-root <install_root>`, plus the optional-directory flags the interview justified (`--with-references`, `--with-scripts`, `--with-assets` — only for included directories). The script does not detect or default the root; it uses exactly the value recorded in Phase 1.
+- Run `scripts/scaffold.py --name <name> --description <description from the requirements block> --skills-root <install_root>`, plus the optional-directory flags the interview justified (`--with-references`, `--with-scripts`, `--with-assets` — only for included directories). The script does not detect or default the root; it uses exactly the value recorded in Phase 1.
 - The script validates the `name` and `description` arguments before writing, applying the same rules as the validator's Group A and Group B checks (see Phase 3).
 - The script creates `<install_root>/<name>/` and creates **only** the optional directories the interview justified.
-- The script reads `assets/SKILL.md.tmpl` from the **skill-creator's own** assets directory, substitutes the skill name and the interview-derived description, and writes the result to the new skill's `SKILL.md`.
+- The script reads `assets/SKILL.md.tmpl` from the **skill-creator's own** assets directory, substitutes three values — the skill name, the human-readable title, and the interview-derived description — and writes the result to the new skill's `SKILL.md`.
+- The title is derived from the name unless a `--title` argument is passed.
 - The script **MUST** refuse to overwrite an existing directory without explicit confirmation.
-- The script invokes the static validator `scripts/validate.py` (Phase 3) immediately after writing.
-- On success, go to Step 3.
-- **If the script fails** — it exits non-zero, cannot be located, or its runtime is missing — **MUST NOT** silently fall back to native file operations. Instead:
-  1. Capture the exact failure: exit code, stderr, or the missing dependency.
-  2. Report it to the user in plain language, without hiding the cause.
-  3. Offer three options and wait for the user to choose:
-     - **Repair the script.** Propose a targeted fix, apply it only after the user approves, then re-run. Prefer this when the cause is obvious, such as a missing argument, a wrong path, or a Python version mismatch.
-     - **Fall back to native tools.** Create the files manually, reproducing every behavior of the script listed above in this step — including writing `SKILL.md` from `SKILL.md.tmpl` — and invoke the static validator immediately after writing. Then write `evals/evals.json` as described in Step 3.
-     - **Abort.** Stop the scaffold phase and keep the requirements block from Phase 1 so the session can resume later.
-  4. Tell the user which path was taken, and note it in the requirements block.
-  5. The first validator invocation is whichever run happens first under the chosen path: a manual run under "Fall back to native tools", or the script's own invocation after a successful Repair.
-  6. If you chose Abort, nothing was written and no validator run happens; when the session resumes, scaffold starts over and the normal sequence applies.
+- The workflow never passes `--force`.
+- With `--force`, the script replaces the existing tree and preserves only `evals/evals.json`.
+- The script invokes the static validator `scripts/validate.py` immediately after writing; this is Phase 3, Step 1, point 1.
+- Treat exit code 0 as success only when the script's output ends with `Validator result: pass`; on success, go to Step 3.
+- Exit code 0 without that line means validation did not run: the validator was skipped (`--no-validator`) or not found. **MUST NOT** proceed to Step 3 until `scripts/validate.py` has been run successfully on the new skill; report that to the user and stop.
+- **If the script fails**, follow `references/scaffold-failure.md` in the **skill-creator's own** references directory.
 
 ### Step 3. After the script
 
@@ -203,7 +203,7 @@ What to prepare depends on the existing-skill decision recorded in Phase 1:
 - **Exception: refinement session.** If Phase 1's existing-skill check returned "refine", read the existing manifest and preserve its prompts. **MUST NOT** overwrite it with the interview draft.
 - **Refinement with a missing manifest.** If the existing skill has no `evals/evals.json`, write it from the interview draft as in a creation session.
 - Order the body with the most common case first. Put edge cases and detailed reference material last, or move them to `references/` if that directory was created.
-- Populate any `references/` and `scripts/` files; leave `assets/` empty and note its intended purpose (see "Two Different `assets/` Directories").
+- Populate any `references/` and `scripts/` files; if the optional-resource decision includes `assets/`, populate it with the concrete resources the user named in Question 5, and otherwise leave it empty and note its intended purpose (see "Two Different `assets/` Directories").
 - Write the body and any `references/` files in the Instruction Style (see "Instruction Style").
 
 ## Phase 3: Validate (Static)
@@ -212,16 +212,16 @@ There is **one** static validator, bundled as `scripts/validate.py`.
 
 ### Step 1. Invoke at the correct point and stage
 
-**MUST** invoke the validator at four points:
+**MUST** account for validator execution at four points:
 
-1. Immediately after scaffold.
+1. Immediately after scaffold, through Phase 2, Step 2's script invocation.
 2. Immediately before trigger testing.
-3. After every refinement iteration.
+3. After every refinement iteration, including description rewrites.
 4. At Phase 5 entry, as the final exit check.
 
-- Run `scripts/validate.py --path <skill directory> --stage <stage>`.
-- Run point 1 with `--stage scaffold` and points 2–4 with `--stage full`.
-- In a refinement session the scaffold step was skipped (Phase 2, Step 1), so only points 2–4 apply.
+- For points 2–4, run `scripts/validate.py --path <skill directory> --stage full`.
+- For point 1, use the script's `--stage scaffold` invocation; **MUST NOT** repeat it.
+- In a refinement session, point 1 does not occur; only points 2–4 apply.
 
 ### Step 2. Read the results
 
@@ -229,10 +229,6 @@ There is **one** static validator, bundled as `scripts/validate.py`.
 - Severities are `pass`, `fail`, `info`, `warn`, and `skip`; only a `fail` changes the exit code.
 - Each check is a separate assertion with its own error message. **MUST NOT** merge them in the implementation.
 - The individual checks for each group are defined in `scripts/validate.py` — the single source of truth. **MUST NOT** restate them in this file. Read the script at the moment the details are needed.
-
-**Links and footprint**
-- All local links and images resolve; links inside fenced code blocks or inline code are exempt.
-- An estimated token footprint is reported.
 
 ### Step 3. Block on failure
 
@@ -253,48 +249,44 @@ Then add the **assertions**:
 
 - Read the current manifest.
 - **MUST** review the prompts with the user.
-- Base assertions on the manifest, prompts, and runs, not on `SKILL.md` alone.
+- Draft the assertions before the first runs, from the manifest and prompts.
+- Revise them after the runs from score reports and failing-eval output excerpts, not on `SKILL.md` alone.
+- **MUST NOT** load full recorded outputs into context; keep complete outputs on disk.
 - Read the group D checks of `scripts/validate.py` for the allowed assertion types and the assertion field schema.
 - **MUST NOT** restate the schema here.
 
-When an assertion uses `file_reference`, choose the value by location:
-
-- **Inside the skill** (`SKILL.md`, `evals/evals.json`, `references/…`, anything the skill ships): write the path **relative to the skill's own directory**, with no root prefix.
-- **Outside the skill** (files the skill writes into the project tree): write the path **relative to the project root**, which is also the CWD the skill runs in.
-- Write the form that is stable for the path's location, not the form that happens to pass today.
-- **MUST NOT** rely on the resolver — `run_evals.py` tries the skill directory first, then CWD, so a wrong-form path can pass today.
-- Rationale: the skill is created in `<install_root>` and delivered in `<staging_root>`, so a root-prefixed path is wrong in one of the two locations; project-root paths do not move.
+When an assertion uses `file_reference`, follow `references/file-reference-paths.md` in the **skill-creator's own** references directory.
 
 ### Step 2. Run with-skill vs. baseline
 
-- **MUST** orchestrate every model call; `run_evals.py` only scores recorded outputs.
-- For each fidelity eval, run the prompt twice in subagents: once with the skill installed, once without (or against a snapshot of the previous version if improving an existing skill).
-- Instruct each child under test to reply with the literal reply it would give the user for that single turn.
-- **MUST NOT** record a session summary, status report, or resume notes as the child's output.
-- Record every run into a runs directory: `scripts/run_evals.py init` creates it from the skill's `evals/evals.json`; the script's docstring defines the layout to fill in. **MUST NOT** invent a recording format.
-- Score the recorded runs with `scripts/run_evals.py score`.
-- Split the trigger set into a training set and a held-out test set, as defined in Step 4.
-- Run and record the two sets in separate runs directories and score them separately — `score` computes accuracy over every trigger result in the directory it is given.
+- Follow `references/eval-execution.md` in the **skill-creator's own** references directory for model-call orchestration, run recording, and scoring.
 
 ### Step 3. Compute the gate metrics
 
-- **Trigger accuracy** — `hits / (hits + misses)` across both trigger classes; gate is ≥ 80% on the **held-out** set.
-- **Precision** — `hits / (hits + false_alarms)`; report it.
+- **Hit** — a trigger result that matches its expectation: the skill loaded on a `should_trigger` prompt or stayed silent on a `should_not_trigger` prompt.
+- **False alarm** — the skill loading on a `should_not_trigger` prompt.
+- **Trigger accuracy** — hits divided by the total number of trigger results, across both trigger classes; gate is ≥ 80% on the **held-out** set.
+- **Precision** — of all prompts the skill loaded for, the fraction that are `should_trigger` prompts; report it.
 - **MUST NOT** let precision drop by more than 0.10 absolute versus the prior version's recorded result.
 - When a prior version exists, pass its `--json` score output to `score` as `--baseline-result`; the script then fails the run on a precision drop of more than 0.10 absolute.
+- When a prior version exists, preserve its `evals/evals.json` and `--json` score output for assertion-regression comparison.
+- For each eval ID and assertion ID present in both manifests, compare `fidelity.evals[].failures[].assertion_id` in the corresponding prior and current outputs.
+- For each assertion present in both versions, **MUST NOT** claim no assertion regression when it is absent from the prior `failures` array and present in the current `failures` array.
+- When an assertion has no explicit `id`, **MUST** compare it manually rather than using its positional label.
+- If a prior version exists but its recorded result is unavailable, **MUST** reconstruct it before claiming the regression gate.
+- For a first version there is no prior result; precision is report-only, with no minimum gate.
 - **Assertion pass rate** — passed assertions divided by total assertions; gate is ≥ 80%, or human acceptance for qualitative outputs.
-- **Variance** — spread across repeated runs; a high spread means the skill is unreliable even if its average score is acceptable.
+- Record human acceptance in the requirements block, with who accepted and when.
+- **Variance** — spread across repeated runs; a reported diagnostic, not a release gate: a high spread means the skill is unreliable even if its average score is acceptable.
 
 ### Step 4. Refine the description (trigger loop)
 
-- Split the trigger set into a **training** set and a **held-out test** set.
+- **MUST** follow `references/eval-execution.md` in the **skill-creator's own** references directory for the stratified training/held-out split procedure.
 - Rewrite the `description` on the training set only:
   - List the contexts that **SHOULD** trigger the skill, not only what the skill does.
   - **MUST** put all trigger context in the description, not the body.
   - Cover requests that do not name the skill — most trigger requests will not contain the skill's name, so the description must match them.
   - Use active phrasing such as "Use when ...".
-  - **MUST** stay within the 1,024-character limit and be free of `<` and `>`.
-  - **MUST** contain the literal substrings `Use when` and `Do not use` (case-sensitive).
 - After each rewrite, re-run the trigger tests.
 - When training accuracy improves, evaluate on the **held-out** set.
 - Held-out accuracy is the only honest measure.
@@ -313,13 +305,18 @@ The phase ends only when all three are true simultaneously:
 
 1. Held-out trigger accuracy is ≥ 80%.
 2. Fidelity assertion pass rate is ≥ 80%, or the human has signed off on qualitative output.
-3. No regression against the previous version's passing assertions.
+3. No regression against the previous version's passing assertions, or `not applicable` when no previous version exists.
 
-If any condition fails, return to the step that owns it:
+If any condition fails or `score` exits nonzero, return to the step that owns the failure:
 
 - If condition 1 fails, return to **Step 4**.
 - If condition 2 or 3 fails, return to **Step 5**.
+- If `score` exits nonzero because `with_skill.txt` is missing or unusable, return to **Step 2**.
+- If `score` exits nonzero because precision regressed by more than 0.10 absolute, return to **Step 4**.
+- If `score` exits nonzero because there are zero assertions, return to **Step 1** unless human acceptance for qualitative output is recorded.
+- For other malformed input or filesystem errors, correct the input or recording and re-run `score`.
 - If the user judges the output insufficient, return to **Step 5**.
+- Recorded human acceptance for qualitative output **MUST** satisfy condition 2 even when `score` exits nonzero.
 - **MUST NOT** declare the skill done on the basis of the training set alone.
 
 ## Phase 5: Exit
@@ -344,50 +341,25 @@ What to deliver depends on the existing-skill decision recorded in Phase 1:
 
 - **Creation (`new name`):** deliver the skill to staging once Phase 4 Step 6 passes.
   1. Confirm `<install_root>/<name>/` still exists.
-  2. Confirm `<staging_root>/<name>/` does not exist.
+  2. Confirm `<staging_root>/<name>/` does not exist; if it does, **MUST NOT** copy over it — ask the user whether to remove it, rename it, or abort delivery.
   3. Ask the user whether the skill should remain installed after delivery, and **MUST** record the answer in the requirements block:
      - **Uninstalled (default):** matches the workspace convention — the agent will not discover the skill until the user installs it.
      - **Keep installed:** the skill stays discoverable at `<install_root>/<name>/` for immediate use.
   4. Copy the directory tree `<install_root>/<name>/` to `<staging_root>/<name>/`.
-  5. If the copy fails — permissions, cross-filesystem, destination exists:
-     - **MUST NOT** abort silently.
-     - Tell the user the exact error and the current location of the skill.
-     - Offer to retry with a different staging root, or leave the skill in the install root and mark the session as "not delivered" in Step 4.
-     - If the existing-skill decision was "replace" and the session is marked "not delivered", ask the user whether to restore the original skill by replacing the newly scaffolded `<install_root>/<name>/` with `<install_root>/<name>.replaced/`; **MUST NOT** delete either copy without that confirmation.
-     - **MUST NOT** delete `<install_root>/<name>/` without confirmation.
+  5. If the copy fails — permissions, cross-filesystem, destination exists: follow `references/copy-failure.md` in the **skill-creator's own** references directory.
   6. The copied tree is not the deliverable until the comparison in Step 2 passes.
   7. **MUST** record the resulting location as `final_location` in the requirements block before Step 2 runs; later steps reference it rather than re-deriving the path.
-- **Replace (`replace`):** deliver the new skill to staging exactly as in Creation — the numbered procedure above applies unchanged. The replace-specific cleanup is Step 2 item 5, which deletes the `<name>.replaced/` original from the root recorded in the requirements block.
-- **Refinement (`refine`):** the skill remains installed in the root where it was found; confirm that the user does not want it staged.
-  - Record `<install_root>/<name>/` as `final_location` in the requirements block.
+- **Replace (`replace`):** deliver the new skill to staging exactly as in Creation — the numbered procedure above applies unchanged. The replace-specific cleanup is item 5 of the **skill-creator's own** `references/staging-integrity.md`, which deletes `<found root>/<name>.replaced/`.
+- **Refinement (`refine`):** if the user does not want it staged, leave the skill installed in the root where it was found and record `<found root>/<name>/` as `final_location`.
+- If the user wants a refinement staged, **MUST** follow the Creation delivery procedure, including the install-state question, copy, and staging-integrity check.
 
 ### Step 2. Staging integrity
 
-Run this step only when Step 1 delivered a copy; it proves the staged tree matches before any deletion.
-
-1. Compute a digest of each tree — hash, in sorted relative-path order, the concatenation of each file's POSIX-style relative path and its bytes (for example, SHA-256) — for `<install_root>/<name>/` and `<staging_root>/<name>/`.
-2. Compare the two digests.
-3. On a match:
-   - **Uninstalled (default):**
-     - Delete `<install_root>/<name>/`.
-     - Verify `<install_root>/<name>/` no longer exists.
-     - Verify `<staging_root>/<name>/SKILL.md` does exist.
-   - **Keep installed:**
-     - Leave `<install_root>/<name>/` in place.
-     - Verify `<staging_root>/<name>/SKILL.md` does exist.
-     - The staged copy is the frozen tested snapshot; the installed copy is the user's live copy.
-4. On a mismatch, the copy was lossy or the tree changed after Phase 4 Step 6:
-   - **MUST NOT** delete `<install_root>/<name>/`.
-   - Report the mismatch to the user.
-   - Fix the cause.
-   - Re-verify.
-5. If the existing-skill decision was "replace":
-   - Delete the `<name>.replaced/` original from the root recorded in the requirements block.
-   - Verify it no longer exists.
+Run this step only when Step 1 delivered a copy; it proves the staged tree matches before any deletion. Follow `references/staging-integrity.md` in the **skill-creator's own** references directory.
 
 ### Step 3. Deliverable
 
-The session ends with the skill on disk at `<final_location>`:
+The session ends with the skill on disk at the `final_location` recorded in the requirements block:
 
 ```
 <final_location>/
@@ -399,9 +371,9 @@ The session ends with the skill on disk at `<final_location>`:
           └── assets/      (only if justified)
 ```
 
-- **Creation (`new name`):** `<staging_root>/<name>/`.
+- **Creation (`new name`):** `<staging_root>/<name>/` when delivered; otherwise the actual `final_location`.
 - **Replace (`replace`):** the same as Creation.
-- **Refinement (`refine`):** `<install_root>/<name>/`; the skill remains installed — the refinement did not change its install state.
+- **Refinement (`refine`):** `<found root>/<name>/` when not staged; otherwise the actual `final_location`.
 
 Directory-content rules for `references/`, `scripts/`, and `assets/` are defined in Phase 3 and are not restated here.
 
@@ -420,8 +392,8 @@ The handoff **MUST** report to the user, in plain language:
     - **Uninstalled (default):** the exact command to install the skill.
     - Confirm that command against the agent's current documentation rather than stating it from memory.
     - **Keep installed:** the skill remains installed and discoverable, and the staged snapshot exists at `<staging_root>/<name>/`.
-  - **Replace (`replace`):** that the replaced skill was deleted from the root recorded in Phase 1, then the same install-state report as Creation.
-  - **Refinement (`refine`):** the skill remains installed in the root where it was found.
+  - **Replace (`replace`):** report the actual cleanup state of `<found root>/<name>.replaced/`; report deletion only after `staging-integrity.md` item 5 completes, then the same install-state report as Creation.
+  - **Refinement (`refine`):** report the actual install state and `final_location`; if staged, use the same install-state report as Creation.
 - **MUST NOT** assume the user wants the skill installed now — many teams deliberately stage until review.
 
 **MUST NOT** claim the skill is "done" or "good" without citing the measured numbers — a skill that has not been through Phase 4 is a draft, not a deliverable.
@@ -438,37 +410,18 @@ If the user requests changes after this point:
 
 If the refinement requires trigger tests and the skill is uninstalled (currently in `<staging_root>`):
 
-- Temporarily install the skill: symlink or copy `<staging_root>/<name>/` to `<install_root>/<name>/`.
-- Run Phase 4 Steps 2–6.
-- Remove the link or copy and leave the original in staging.
+- **MUST** run Phase 4 Steps 2–6 with the temporary-install lifecycle in `references/eval-execution.md` in the **skill-creator's own** references directory.
 - **MUST NOT** move the staged copy — it is the deliverable.
 
 ## Bundled Resources
 
-This skill expects the following internal layout:
+See `references/bundled-resources.md` in the **skill-creator's own** references directory for the internal layout and resource descriptions.
 
-```
-    skill-creator/
-    ├── SKILL.md
-    ├── evals/
-    │   └── evals.json
-    ├── assets/
-    │   ├── SKILL.md.tmpl
-    │   └── evals.json.tmpl
-    └── scripts/
-        ├── scaffold.py
-        ├── validate.py
-        └── run_evals.py
-```
+- All bundled scripts require Python 3.12 or newer.
+- Run them with Python 3.12 or newer; check `python --version` before the first run.
 
-- `assets/SKILL.md.tmpl` — frontmatter and body skeleton consumed by the scaffold script.
-- `assets/evals.json.tmpl` — empty eval manifest schema. Read by the AI in Phase 1 (drafting) and Phase 2 (writing). Assertion types and fields are defined by the group D checks of `scripts/validate.py`. Not read by `scaffold.py`.
-- `scripts/scaffold.py` — creates the skill structure from `SKILL.md.tmpl`.
-- `scripts/validate.py` — the single static validator.
-- `scripts/run_evals.py` — scores recorded trigger and fidelity runs and computes the metrics.
-
-If `scaffold.py` is unavailable, follow the failure procedure defined in Phase 2, Step 2.
-If `validate.py` or `run_evals.py` is unavailable, **MUST NOT** improvise its checks or scoring; report the failure and stop.
+If `scaffold.py` is unavailable, follow `references/scaffold-failure.md` in the **skill-creator's own** references directory.
+If `validate.py`, `run_evals.py`, or `digest.py` is unavailable, **MUST NOT** improvise its checks, scoring, or hashing; report the failure and stop.
 
 - **MUST NOT** fall back silently.
 - **MUST NOT** relax the checks the script would have performed.
@@ -477,10 +430,5 @@ If `validate.py` or `run_evals.py` is unavailable, **MUST NOT** improvise its ch
 
 ## Anti-Patterns
 
-- **Scaffolding empty optional directories "just in case."** Exclude by default (Phase 1 Step 4).
-- **Writing the description as a summary of the skill instead of a trigger.** The description is the activation surface, not the README (Phase 4 Step 4).
-- **Duplicating schemas or skeletons in `SKILL.md`.** Reference the template instead; it is the single source of truth.
-- **Confusing the skill-creator's assets with a created skill's assets.** State which one is meant every time (see "Two Different `assets/` Directories").
 - **Testing only on the prompts used to tune the description.** Always use a held-out set (Phase 4 Step 4).
 - **Treating a passing static validator as proof of quality.** It proves format, not behavior (Phase 3 Step 3).
-- **Letting the AI invent procedural steps.** Steps must come from the user or an authoritative source (Phase 1 Step 4).
