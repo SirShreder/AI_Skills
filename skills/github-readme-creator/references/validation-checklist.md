@@ -8,9 +8,9 @@
 - [ ] Installable repo: Quick Start / Installation / Build from Source present (shortest verified path from install to a useful result).
 - [ ] No-build repo: How to Use / Integration section present instead of build/package steps.
 - [ ] Any section the repository does not support is omitted.
-- [ ] Section order reflects the README purpose confirmed in step 1 (see `readme-structure.md` → "Purpose emphasis").
+- [ ] Section order reflects the README purpose confirmed in Phase 1 (see `readme-structure.md` → "Purpose emphasis").
 - [ ] Section set and emphasis match the detected archetype (see `archetypes.md`).
-- [ ] The component inventory appears in exactly one section (see `readme-structure.md` → "Section overlap").
+- [ ] If the archetype includes a component inventory, it appears in exactly one section (see `readme-structure.md` → "Section overlap").
 
 ### No invented claims
 - [ ] Every code block maps to a real file or script in the repo.
@@ -23,7 +23,7 @@
 - [ ] No more than 5 badges.
 
 ### Links
-- [ ] All internal links resolve to real files in the repo (links to planned section-split pages are the expected exception until step 7).
+- [ ] All internal links resolve to real files in the repo (links to planned section-split pages are the expected exception until Phase 5 Step 3).
 - [ ] No broken or placeholder links.
 - [ ] No broken image links — every image path resolves to an existing file in `assets/`, `docs/`, `images/`, or `.github/`.
 
@@ -43,10 +43,10 @@
 
 ## Handover summary
 
-**MUST** match the structured summary shape defined in `SKILL.md` step 6 exactly:
+**MUST** match the structured summary shape defined in `SKILL.md` Phase 5 Step 1 exactly:
 
-- [ ] Every item listed in `SKILL.md` step 6 is present (Audit Only omits the items `SKILL.md` step 6 excludes).
-- [ ] The **Optional Visual Asset Offer** item is present in every draft-mode summary — repeating the offer presented in step 4 (no visual assets found, per the step 4 record) or an explicit "not applicable" (visual assets exist).
+- [ ] Every item listed in `SKILL.md` Phase 5 Step 1 is present (Audit Only omits the items `SKILL.md` Phase 5 Step 1 excludes).
+- [ ] The **Optional Visual Asset Offer** item is present in every draft-mode summary — repeating the offer presented in Phase 3 Step 1 (no visual assets found, per the Phase 3 Step 1 record) or an explicit "not applicable" (visual assets exist).
 
 ## Audit report (Audit Only mode)
 
@@ -58,4 +58,4 @@ Instead of a draft, output a gap analysis containing:
 - **Structural issues** — length, missing TOC, weak header, wrong start path for the consumption mechanism.
 - **Prioritized recommendations** — what to fix first and why.
 
-Audit Only **MUST NOT** draft or write any file; steps 4–5 do not apply.
+Audit Only **MUST NOT** draft or write any file; Phases 3–4 do not apply.

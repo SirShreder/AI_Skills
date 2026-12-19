@@ -1,8 +1,8 @@
 # Archetype Structure Guides
 
-**Definition:** This file is the single owner of the archetype → README structure mapping. `SKILL.md` step 3 owns classification; this file owns the section set, order, example types, and anti-patterns per archetype. `readme-structure.md` → "Section order (adaptive)" and "Purpose emphasis" apply within each archetype.
+**Definition:** This file is the single owner of the archetype → README structure mapping. `SKILL.md` Phase 2 Step 2 owns classification; this file owns the section set, order, example types, and anti-patterns per archetype. `readme-structure.md` → "Section order (adaptive)" and "Purpose emphasis" apply within each archetype.
 
-**MUST** apply the guide of the archetype confirmed in `SKILL.md` step 3. **MUST** combine it with the consumption mechanism (installable vs no-build, per `SKILL.md` step 4) and the purpose emphasis. **MUST** omit any section the repository does not support.
+**MUST** apply the guide of the archetype confirmed in `SKILL.md` Phase 2 Step 2. **MUST** combine it with the consumption mechanism (installable vs no-build, per `SKILL.md` Phase 2 Step 1) and the purpose emphasis. **MUST** omit any section the repository does not support.
 
 ## End-User Tool / CLI / App
 
@@ -12,12 +12,10 @@ Section set (in order):
 
 1. Header block (title, one-line description, demo screenshot/GIF if available, badges, Routing Bar).
 2. Highlights.
-3. Demo or Usage Example — a short verified command session.
-4. Quick Install — each installation method the evidence supports (package manager, binary release, one-liner), with its verified command.
-5. Quick Start (End Users) — first useful command sequence.
-6. Usage — command recipes for the main tasks.
-7. Build from Source / Development (installable only).
-8. Configuration, Contributing, License, Community & support — evidence-gated.
+3. Quick Start (End Users) — each installation method the evidence supports (package manager, binary release, one-liner), with its verified command, plus a short verified first-use command session.
+4. Usage — command recipes for the main tasks.
+5. Build from Source / Development (installable only).
+6. Configuration, Contributing, License, Community & support — evidence-gated.
 
 **Definition:** "Examples" means copy-pasteable command recipes grounded in real entry points and scripts.
 

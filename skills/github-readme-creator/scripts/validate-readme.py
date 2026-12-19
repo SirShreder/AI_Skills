@@ -180,6 +180,12 @@ def repo_evidence(repo_root):
             pass
     tags = (repo_root / ".git" / "refs" / "tags").is_dir() and any(
         (repo_root / ".git" / "refs" / "tags").iterdir())
+    packed_refs = repo_root / ".git" / "packed-refs"
+    if not tags and packed_refs.is_file():
+        try:
+            tags = " refs/tags/" in packed_refs.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            tags = False
     return {
         "manifest": bool(manifests),
         "coverage": coverage,
@@ -249,8 +255,38 @@ INSTALL_PATTERNS = (
 )
 
 
-def installed_names(text):
-    """Names of tools installed by install commands in the README itself."""
+PIP_INSTALL_RE = re.compile(r"\b(?:pip3?|uv|pipx)\s+install\b")
+EDITABLE_INSTALL_RE = re.compile(r"(?:^|\s)(?:-e|--editable)(?:=(\S+)|\s+(\S+))")
+
+
+def manifest_script_names(text):
+    """Console script names declared in a pyproject.toml ([project.scripts],
+    [project.gui-scripts], [project.entry-points."console_scripts"])."""
+    names = set()
+    script_tables = {
+        "project.scripts",
+        "project.gui-scripts",
+        'project.entry-points."console_scripts"',
+    }
+    current = None
+    for line in text.splitlines():
+        header = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
+        if header:
+            current = header.group(1)
+            continue
+        if current in script_tables:
+            key = re.match(r"^\s*([A-Za-z0-9._-]+)\s*=", line)
+            if key:
+                names.add(key.group(1))
+    return names
+
+
+def installed_names(text, repo_root):
+    """Names of tools installed by install commands in the README itself.
+
+    Editable/local installs (pip install -e .) register the console scripts
+    declared in the target directory's pyproject.toml.
+    """
     names = set()
     for _, block in FENCE_RE.findall(text):
         for line in block.splitlines():
@@ -264,11 +300,22 @@ def installed_names(text):
                             name = name.replace(".exe", "")
                             if name and not name.startswith("-"):
                                 names.add(name)
+            if PIP_INSTALL_RE.search(line):
+                editable = EDITABLE_INSTALL_RE.search(line)
+                if editable:
+                    operand = editable.group(1) or editable.group(2)
+                    target = repo_root if operand in (".", "./") else repo_root / operand
+                    manifest = target / "pyproject.toml"
+                    if manifest.is_file():
+                        try:
+                            names |= manifest_script_names(manifest.read_text(encoding="utf-8"))
+                        except OSError:
+                            pass
     return names
 
 
 def no_invented_commands(text, repo_root):
-    known = KNOWN_COMMANDS | installed_names(text)
+    known = KNOWN_COMMANDS | installed_names(text, repo_root)
     for lang, block in FENCE_RE.findall(text):
         if lang and lang.lower() not in SHELL_LANGS:
             continue
@@ -308,11 +355,11 @@ def badges_match_repo(text, repo_root, evidence):
         low = target.lower()
         if ("actions" in low or "/workflows/" in low) and not evidence["workflows"]:
             raise Failure(f"CI badge present but .github/workflows/ is missing: {target}")
-        if "coverage" in low and not evidence["coverage"]:
+        if ("coverage" in low or "codecov" in low or "coveralls" in low) and not evidence["coverage"]:
             raise Failure(f"coverage badge present but no coverage config found: {target}")
-        if ("/v/" in low or "version" in low) and not (evidence["manifest"] or evidence["tags"]):
+        if ("/v/" in low or "version" in low) and not evidence["tags"]:
             raise Failure(
-                f"version badge present but no manifest version field or git tags: {target}")
+                f"version badge present but no git tags (a manifest version field alone does not justify a registry badge): {target}")
 
 
 def links_resolve(text, repo_root):

@@ -14,8 +14,8 @@ If the material is short and always relevant, it belongs in the README body, not
 1. **MUST** create `docs/<topic>.md` with the full section content.
 2. In the README, **MUST** keep a short summary (one to three sentences) and a link to the page.
 3. **MUST** preserve the section's place in the standard order; the link stands in for the full content.
-4. **MUST** present the page content in the conversation together with the README draft (step 6).
-5. **MUST** write the page in the same step-7 confirmation as the README.
+4. **MUST** present the page content in the conversation together with the README draft (Phase 5 Step 1).
+5. **MUST** write the page in the same Phase 5 Step 3 confirmation as the README.
 
 ## What the README keeps
 

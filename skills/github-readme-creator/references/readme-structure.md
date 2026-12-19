@@ -30,7 +30,7 @@ Every README opens with a header block:
 
 ### Purpose emphasis
 
-The README purpose confirmed in step 1 tunes emphasis within the adaptive order above. **MUST** apply exactly one:
+The README purpose confirmed in Phase 1 tunes emphasis within the adaptive order above. **MUST** apply exactly one:
 
 - **Onboard New Users (default):** Quick Start directly after the intro and Highlights; prerequisites explicit; jargon minimized; Features kept brief.
 - **Reference for Experienced Users:** Configuration and usage recipes elevated to sit right after a short Quick Start; explanatory prose trimmed.
@@ -51,7 +51,7 @@ Configuration sections use a Markdown table with columns `Variable | Required | 
 
 ## Adaptive template
 
-Use `templates/README.md.tmpl` as the shape guide. Substitute placeholders with repository evidence.
+Use `assets/README.md.tmpl` as the shape guide. Substitute placeholders with repository evidence.
 
 ## Archetype structure
 

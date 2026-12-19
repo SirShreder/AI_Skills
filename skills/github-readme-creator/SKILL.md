@@ -24,22 +24,26 @@ description: >-
     - **Reference for Experienced Users:** a working reference for daily use and integration.
     - **Attract / Evaluate Visitors:** a landing page that helps visitors evaluate the project.
   - README language — which language? Default to English unless the repo or user indicates otherwise.
-  - Existing README — if `README.md` already exists, ask: keep, move, merge, replace, or audit only?
+  - Existing README — if `README.md` already exists, ask: keep, move, targeted update (merge), full overwrite (replace), or audit only?
 - **MUST NOT** overwrite without confirmation.
 - **MUST** map the existing-README answer to exactly one mode:
   - **Create from Scratch:** no `README.md` exists.
-  - **Keep:** existing `README.md` stays as is; confirm no action is needed and end the skill after Phase 1 — no scanning, drafting, or writing.
+  - **Keep:** existing `README.md` stays as is; end the skill after Phase 1 — no scanning, drafting, or writing.
   - **Move:** existing `README.md` is renamed to a user-provided target path (e.g., under `docs/`), then a fresh `README.md` is drafted from repository evidence (Phases 2–5); both writes are gated by Phase 5 Step 3.
   - **Targeted Update** (also covers "merge"): existing `README.md` is mostly accurate; preserve still-accurate content and add or fix only the requested or missing parts.
   - **Full Overwrite:** existing `README.md` is wrong or outdated; preserve only non-code elements (chat links, origin story, custom banners), rebuild all technical sections from evidence.
   - **Audit Only:** analyze documentation gaps and output recommendations without modifying files.
-- Definition: each of the three questions above requires a separate confirmation from the user.
+  - Audit Only requires an existing `README.md`; if none exists, **MUST** ask the user to choose a different mode.
+- Definition: each of the three questions above requires an answer from the user; an answer the user already supplied counts as that answer.
 - **MUST NOT** scan the repository, draft content, assemble the README, validate, present, or write any file until the user has confirmed answers to every question above.
+- If the user already supplied an answer to one of the three questions, **MUST** use that answer in the Phase 1 Step 2 requirements summary.
+- **MUST NOT** re-ask a question whose answer the user already supplied.
 
 ### Step 2. Record and confirm the answers
 
 - **MUST** present the confirmed answers as a short requirements summary.
 - **MUST NOT** proceed to Phase 2 until all answers are received and the summary is confirmed.
+- If the user does not confirm the summary, **MUST** return to Step 1 and re-ask only the unconfirmed questions.
 
 ## Phase 2: Scan and Classify
 
@@ -56,10 +60,11 @@ description: >-
     - **MUST** stop code scanning.
     - **MUST** ask the user for: (1) core project goal, (2) planned tech stack, (3) license.
     - **MUST** generate a clean structural skeleton with `<!-- TODO -->` blocks; the skeleton is the draft and proceeds through Phases 3–5.
-- **MUST** note repository metadata available in the repository (name from the folder or git remote, description from manifests) for keyword alignment — GitHub search weighs these together with README content.
-- **MUST** read the existing `README.md` as primary evidence in Targeted Update, Move, and Full Overwrite modes.
+- **MUST** note repository metadata available in the repository (name from the folder or the repository's own git remote, description from manifests) for keyword alignment — GitHub search weighs these together with README content.
+- **MUST** read the existing `README.md` as primary evidence in Targeted Update, Move, Full Overwrite, and Audit Only modes.
 - In Full Overwrite mode, **MUST** extract the non-code elements to preserve (chat links, origin story, custom banners) into an explicit preserve-list shown in the Phase 5 report.
 - Definition: in Audit Only mode, the existing `README.md` is the object of analysis.
+- In Audit Only mode, **MAY** run `scripts/validate-readme.py` against the existing `README.md` as read-only evidence and report its failures in the audit report.
 - **MUST** infer project type (library, CLI, application, service, monorepo), primary audience, core value, and README language from repository evidence.
 - If the evidence is ambiguous or conflicts with the user's answers in Phase 1, **MUST** ask the user to confirm.
 - **MUST** state the chosen reading in the handover summary.
@@ -145,7 +150,7 @@ Shared drafting rules for this phase:
 - **MUST** run `scripts/validate-readme.py <draft> <repo_root>` to catch invented commands, mismatched badges, unresolved links, invalid Mermaid blocks, malformed configuration tables, missing sections, and placeholder text.
 - The draft **MUST** be validated from a temporary file outside the final target (for example, a session scratchpad path), not from `README.md`.
 - For Targeted Update and Full Overwrite modes, the temporary file **MUST** contain the full resulting content (existing README plus planned edits).
-- The temporary file **MUST** be deleted once validation passes.
+- The temporary file **MUST** be deleted once validation passes, and in any case before the Phase 5 handoff.
 - Definition: the validator's section requirements are adaptive to repository evidence.
 - **MUST NOT** add a section the repository does not support, even when the validator requests it.
 - **MUST** report such validator mismatches under Needs Confirmation in the Phase 5 summary.
@@ -157,6 +162,9 @@ Shared drafting rules for this phase:
 - **MUST** verify anchor links and GitHub Flavored Markdown syntax manually (the validator does not check these).
 - A link to a planned section-split page under `docs/` **MUST** be left in place even though the validator reports it unresolved; the page is written with the README in Phase 5 Step 3.
 - **MUST** fix any validation failures, except the expected section-split pending links above.
+- If a validation failure cannot be fixed without violating the no-invention rules, **MUST** report it under Needs Confirmation in the Phase 5 summary.
+- **MAY** present the draft with the disclosed failure when no compliant fix exists.
+- **MUST NOT** claim the draft passed validation while a failure remains.
 - **MUST** re-run validation before presenting.
 
 ## Phase 5: Present and Write
@@ -166,11 +174,11 @@ Shared drafting rules for this phase:
 - **MUST** show the complete README draft in the conversation by default as Markdown, together with the full content of any section-split pages created in Phase 3.
 - In Audit Only mode, **MUST** output an audit report containing: sections missing or outdated, claims contradicted by repository evidence, broken links/images, structural issues, and prioritized recommendations.
 - In Audit Only mode, **MUST NOT** draft or write any file.
-- In Audit Only mode, **MUST NOT** include the summary items Sections Created / Updated, Removed Outdated Sections, Not Included, and Manual `<!-- TODO -->` Items.
+- In Audit Only mode, **MUST NOT** include the summary items Sections Created / Updated, Removed Outdated Sections, Not Included, Manual `<!-- TODO -->` Items, and Optional Visual Asset Offer.
 - **MUST** output a structured summary containing:
-  - **Mode & Archetype Used** (Create from Scratch / Keep / Move / Targeted Update / Full Overwrite / Audit Only + detected archetype).
+  - **Mode & Archetype Used** (Create from Scratch / Move / Targeted Update / Full Overwrite / Audit Only + detected archetype).
   - **Purpose Applied** (Onboard New Users / Reference for Experienced Users / Attract / Evaluate Visitors).
-  - **Files Changed:** each path and purpose, or "None — draft shown in conversation only".
+  - **Files Changed:** each path and purpose, or "None — draft shown in conversation only" / "None — audit only".
   - **Verified:** facts, commands, paths, links, or badge sources checked.
   - **Needs Confirmation:** unverified public information or manual checks.
   - **Sections Created / Updated.**
