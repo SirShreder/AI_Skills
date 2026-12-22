@@ -5,8 +5,11 @@
 ### Required sections (adaptive)
 - [ ] Title (H1) present.
 - [ ] One-line description present.
-- [ ] Installable repo: Quick Start / Installation / Build from Source present (shortest verified path from install to a useful result).
-- [ ] No-build repo: How to Use / Integration section present instead of build/package steps.
+- [ ] Installable repo: Quick Start / Installation / Build from Source present (shortest verified path from install to a useful result), unless the hub shape applies (`archetypes.md` → "Hub shape").
+- [ ] No-build repo: How to Use / Integration section present instead of compile or package steps.
+- [ ] Hub-shaped repo: the README stays within the hub line cap and keeps the minimum contents listed in `archetypes.md` → "Hub shape".
+- [ ] No license file found: "No license file found" appears under Needs Confirmation, and the README states no license terms.
+- [ ] Action or plugin repo: Inputs and Outputs tables use the column sets in `readme-structure.md` → "Configuration table format", both taken from the manifest.
 - [ ] Any section the repository does not support is omitted.
 - [ ] Section order reflects the README purpose confirmed in Phase 1 (see `readme-structure.md` → "Purpose emphasis").
 - [ ] Section set and emphasis match the detected archetype (see `archetypes.md`).
@@ -20,7 +23,7 @@
 ### Badges
 - [ ] Every badge is evidence-gated (CI, version, license, coverage — see `evidence-policy.md`) or user-confirmed vanity tier (stars, downloads, Star History).
 - [ ] No badges for features the repo lacks; no static badges asserting unverified state.
-- [ ] No more than 5 badges.
+- [ ] Badge count stays within the cap owned by `evidence-policy.md` → "Badges and visual header".
 
 ### Links
 - [ ] All internal links resolve to real files in the repo (links to planned section-split pages are the expected exception until Phase 5 Step 3).
@@ -28,10 +31,10 @@
 - [ ] No broken image links — every image path resolves to an existing file in `assets/`, `docs/`, `images/`, or `.github/`.
 
 ### Mermaid diagrams
-- [ ] Mermaid diagram syntax is valid (`flowchart` or `sequenceDiagram` blocks only).
+- [ ] Any Mermaid diagram is valid (`flowchart` or `sequenceDiagram` blocks only).
 
 ### Configuration table
-- [ ] Configuration table (if present) follows `Variable | Required | Default | Description` format.
+- [ ] Configuration table (if present) follows one of the formats in `readme-structure.md` → "Configuration table format".
 
 ### Placeholders
 - [ ] No `TODO`, `PLACEHOLDER`, `Lorem ipsum`, or unsubstituted template variables — outside deliberate `<!-- TODO -->` markers, which are permitted (Tier 3 skeletons) and listed in the handover summary.
@@ -40,6 +43,15 @@
 - [ ] README reads well and is scannable — a landing page, not a documentation dump.
 - [ ] Tone appropriate for open-source maintainers.
 - [ ] Short — carries the reader from "what is this" to "first successful use or integration" quickly.
+
+### Manual-only checks
+
+The validator cannot verify these; **MUST** confirm each by reading the repository and the draft:
+
+- [ ] Hub start path — the hub documentation link leads to a page that actually contains the start path (`archetypes.md` → "Hub shape"); the validator prints `[INFO] hub shape:` whenever this waiver applied.
+- [ ] Registry publication — a version badge justified only by a manifest registry declaration is confirmed as published, or the badge is dropped (`evidence-policy.md` → "Badges and visual header").
+
+The items above that are also manual-only: archetype match, purpose emphasis, tone, and the handover summary shape.
 
 ## Handover summary
 

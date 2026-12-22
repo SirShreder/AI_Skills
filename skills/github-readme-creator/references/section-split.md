@@ -4,7 +4,7 @@
 
 **MUST** move a README section to its own page under `docs/` when either condition is met:
 
-1. **Length** — including it in `SKILL.md`/the README would push the body past its line budget, or make the README hard to scan.
+1. **Length** — including it in the README would push the body past its archetype section budget (`archetypes.md` → "Section budget"), or make the README hard to scan.
 2. **Subset relevance** — the material is relevant only in a subset of uses (per-platform guides, extended worked examples, documented APIs only some users touch).
 
 If the material is short and always relevant, it belongs in the README body, not `docs/`.

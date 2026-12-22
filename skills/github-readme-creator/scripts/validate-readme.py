@@ -32,20 +32,28 @@ Checks:
      Description` header.
   7. No placeholder text (TODO, PLACEHOLDER, Lorem ipsum, unsubstituted
      template variables) outside deliberate HTML comments.
+  8. `--report` prints readme metrics (lines, headings, badges, table of
+     contents, Mermaid blocks, evidence flags) and compares the line count
+     with an optional `--budget N`; it never changes the exit status.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
 
 BADGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)[^)]*\)")
+BADGE_SERVICE_RE = re.compile(
+    r"shields\.io|badgen\.net|badge|star-history\.com|circleci|"
+    r"travis-ci|codecov|coveralls", re.I)
 LINK_RE = re.compile(r"!?\[([^\]]*)\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+[^)]*)?\s*\)")
 FENCE_RE = re.compile(r"```([\w+-]*)[ \t]*\r?\n(.*?)```", re.S)
 H1_RE = re.compile(r"^# +(\S.*)$", re.M)
 HEADING_RE = re.compile(r"^(#{1,6}) +(.*)$", re.M)
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 CONFIG_TABLE_RE = re.compile(
-    r"^\|\s*Variable\s*\|\s*Required\s*\|\s*Default\s*\|\s*Description\s*\|",
+    r"^\|\s*(Variable|Input|Option|Flag|Name|Output)\s*\|\s*"
+    r"(Required\s*\|\s*)?(Default\s*\|\s*)?Description\s*\|",
     re.I | re.M,
 )
 
@@ -58,7 +66,7 @@ KNOWN_COMMANDS = {
     "go",
     "git", "gh",
     "docker", "docker-compose", "podman", "kubectl", "helm",
-    "make", "cmake", "ninja", "meson",
+    "make", "cmake", "ninja", "meson", "pkg-config",
     "dotnet", "mvn", "gradle", "sbt",
     "gem", "bundle", "rake",
     "composer", "php", "phpunit",
@@ -100,10 +108,16 @@ USAGE_HEADING = re.compile(
     r"\b(usage|quick start|getting started|how to use|integration|"
     r"examples?|using .*)\b", re.I)
 CONFIG_HEADING = re.compile(r"\b(configuration|environment variables?|config)\b", re.I)
+DOCS_HEADING = re.compile(
+    r"\b(documentation|docs|resources|manual|links|references?)\b", re.I)
+DOCS_URL_RE = re.compile(
+    r"https?://[^\s)>\]]*(?:/docs?\b|/documentation\b|readthedocs|"
+    r"docs\.|gitbook\.io)", re.I)
 
 MANIFESTS = ("package.json", "pyproject.toml", "setup.py", "Cargo.toml",
              "go.mod", "Makefile", "pom.xml", "build.gradle", "Gemfile",
-             "composer.json", "*.csproj")
+             "composer.json", "*.csproj", "Makefile.am", "configure.ac",
+             "CMakeLists.txt", "meson.build", "build.zig", "BUILD.bazel")
 COVERAGE_CONFIGS = (".codecov.yml", ".codecov.yaml", "codecov.yml",
                     ".coveralls.yml")
 VERSION_MANIFESTS = ("package.json", "pyproject.toml", "Cargo.toml",
@@ -112,6 +126,10 @@ VERSION_MANIFESTS = ("package.json", "pyproject.toml", "Cargo.toml",
 
 class Failure(Exception):
     pass
+
+
+class SoftWarning(Exception):
+    """A style violation that is reported but does not fail the run."""
 
 
 def read_text(path):
@@ -156,6 +174,52 @@ def has_title_and_description(text):
     raise Failure("no description paragraph found under the H1 title")
 
 
+def publish_step(wf_dir):
+    """A registry publish or release step in CI is evidence for a version badge."""
+    pattern = re.compile(
+        r"npm publish|cargo publish|twine upload|poetry publish|"
+        r"goreleaser|semantic-release|gh release create", re.I)
+    try:
+        for wf in wf_dir.iterdir():
+            if wf.suffix.lower() not in (".yml", ".yaml"):
+                continue
+            try:
+                if pattern.search(wf.read_text(encoding="utf-8", errors="ignore")):
+                    return True
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return False
+
+
+def registry_declared(repo_root):
+    """A manifest that names a publish registry is evidence for a version badge."""
+    checks = (
+        ("package.json", r'"publishConfig"|"registry"\s*:'),
+        (".npmrc", r"^\s*registry\s*="),
+        (".yarnrc.yml", r"npmRegistryServer"),
+        ("pyproject.toml", r"^\s*repository\s*=\s*\"https?://"),
+        ("setup.cfg", r"^\s*\[?upload\b"),
+    )
+    for name, pattern in checks:
+        path = repo_root / name
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if re.search(pattern, text, re.M):
+            return True
+    return False
+
+
+DOCS_INDEX_NAMES = ("index.md", "index.html", "README.md", "_index.md")
+DOCS_SITE_CONFIGS = ("mkdocs.yml", "mkdocs.yaml", "docusaurus.config.js",
+                     "docusaurus.config.ts", "book.toml", ".vitepress")
+
+
 def repo_evidence(repo_root):
     manifests = [p for p in MANIFESTS
                  if not p.startswith("*") and (repo_root / p).exists()]
@@ -186,12 +250,36 @@ def repo_evidence(repo_root):
             tags = " refs/tags/" in packed_refs.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             tags = False
+    docs_tree = (repo_root / "docs").is_dir()
+    docs_site = (
+        (docs_tree and any((repo_root / "docs" / n).is_file()
+                           for n in DOCS_INDEX_NAMES))
+        or any((repo_root / n).exists() for n in DOCS_SITE_CONFIGS))
     return {
         "manifest": bool(manifests),
+        "action": any((repo_root / n).exists()
+                      for n in ("action.yml", "action.yaml")),
+        "docs": docs_tree or docs_site,
+        "docs_site": docs_site,
         "coverage": coverage,
         "workflows": workflows,
         "tags": tags,
+        "publish": publish_step(wf_dir) if workflows else False,
+        "registry": registry_declared(repo_root),
     }
+
+
+def hub_shape(text, evidence):
+    """True when the README is hub-shaped (docs evidence + docs heading).
+
+    Hub mode waives the install/usage heading requirement because the start
+    path lives behind the documentation link. The link's destination cannot
+    be inspected here, so `validation-checklist.md` -> "Manual-only checks"
+    owns verifying that the link reaches a start path.
+    """
+    heads = [h for _, h in headings(text)]
+    return bool((evidence.get("docs") or DOCS_URL_RE.search(text))
+                and any(DOCS_HEADING.search(h) for h in heads))
 
 
 def required_sections_present(text, evidence):
@@ -199,21 +287,32 @@ def required_sections_present(text, evidence):
 
     Always: H1 title + description. Install/usage sections are required
     only when the repo supports them:
+    - hub-shaped README (a docs tree plus a Documentation/Resources
+      heading): the docs link stands in for install and usage;
     - manifest present (installable): require an install/getting-started
       heading AND a usage-equivalent heading;
     - no manifest (no-build repo): require a How to Use / Integration /
-      Usage heading.
+      Usage / Install heading.
     """
     has_title_and_description(text)
     heads = [h for _, h in headings(text)]
+    hub = hub_shape(text, evidence)
     missing = []
-    if evidence["manifest"]:
+    if hub:
+        pass
+    elif evidence.get("action"):
+        # An action is consumed through its manifest, not through a package
+        # install: a usage/example heading is the required start path.
+        if not any(USAGE_HEADING.search(h) for h in heads):
+            missing.append("usage / example")
+    elif evidence["manifest"]:
         if not any(INSTALL_HEADING.search(h) for h in heads):
             missing.append("installation / quick start / build from source")
         if not any(USAGE_HEADING.search(h) for h in heads):
             missing.append("usage / how to use")
     else:
-        if not any(USAGE_HEADING.search(h) for h in heads):
+        if not any(USAGE_HEADING.search(h) or INSTALL_HEADING.search(h)
+                   for h in heads):
             missing.append("how to use / integration / usage")
     if missing:
         raise Failure(f"missing required sections: {'; '.join(missing)}")
@@ -257,6 +356,9 @@ INSTALL_PATTERNS = (
 
 PIP_INSTALL_RE = re.compile(r"\b(?:pip3?|uv|pipx)\s+install\b")
 EDITABLE_INSTALL_RE = re.compile(r"(?:^|\s)(?:-e|--editable)(?:=(\S+)|\s+(\S+))")
+# A local npm/pnpm/yarn/bun install registers the package.json `bin` names.
+NPM_LOCAL_INSTALL_RE = re.compile(
+    r"\b(?:npm|pnpm|yarn|bun)\b[^&|;]*\b(?:install|i|add|link)\b[^&|;]*\s\./?(?:\s|$)")
 
 
 def manifest_script_names(text):
@@ -279,6 +381,24 @@ def manifest_script_names(text):
             if key:
                 names.add(key.group(1))
     return names
+
+
+def npm_bin_names(target):
+    """Executable names a local package.json declares through its `bin` field."""
+    manifest = target / "package.json"
+    if not manifest.is_file():
+        return set()
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    field = data.get("bin")
+    if isinstance(field, str):
+        name = str(data.get("name", "")).split("/")[-1]
+        return {name} if name else set()
+    if isinstance(field, dict):
+        return {str(k).split("/")[-1] for k in field if k}
+    return set()
 
 
 def installed_names(text, repo_root):
@@ -311,11 +431,21 @@ def installed_names(text, repo_root):
                             names |= manifest_script_names(manifest.read_text(encoding="utf-8"))
                         except OSError:
                             pass
+            if NPM_LOCAL_INSTALL_RE.search(line):
+                names |= npm_bin_names(repo_root)
     return names
 
 
 def no_invented_commands(text, repo_root):
+    # A repo's own binary name is a real command (jq, rg, bat, eza).
+    repo_name = repo_root.name.lower()
     known = KNOWN_COMMANDS | installed_names(text, repo_root)
+    known |= {repo_name, f"{repo_name}.exe"}
+    # Autotools projects generate ./configure and its friends from configure.ac.
+    if any((repo_root / n).exists()
+           for n in ("configure.ac", "configure.in", "Makefile.am")):
+        known |= {"configure", "autoreconf", "autoconf", "automake",
+                  "aclocal", "libtoolize", "libtool"}
     for lang, block in FENCE_RE.findall(text):
         if lang and lang.lower() not in SHELL_LANGS:
             continue
@@ -345,21 +475,23 @@ def badges_match_repo(text, repo_root, evidence):
     badges = [m.group(1) for m in BADGE_RE.finditer(strip_fences(text))]
     # Only badge-service images count toward the maximum-5 budget; a banner
     # or logo hosted elsewhere is not a badge.
-    badge_service_re = re.compile(
-        r"shields\.io|badgen\.net|badge|star-history\.com|circleci|"
-        r"travis-ci|codecov|coveralls", re.I)
-    badge_images = [b for b in badges if badge_service_re.search(b)]
-    if len(badge_images) > 5:
-        raise Failure(f"{len(badge_images)} badges found; maximum is 5")
+    badge_images = [b for b in badges if BADGE_SERVICE_RE.search(b)]
     for target in badges:
         low = target.lower()
         if ("actions" in low or "/workflows/" in low) and not evidence["workflows"]:
             raise Failure(f"CI badge present but .github/workflows/ is missing: {target}")
         if ("coverage" in low or "codecov" in low or "coveralls" in low) and not evidence["coverage"]:
             raise Failure(f"coverage badge present but no coverage config found: {target}")
-        if ("/v/" in low or "version" in low) and not evidence["tags"]:
+        if ("/v/" in low or "version" in low) and not (
+                evidence["tags"] or evidence.get("publish")
+                or evidence.get("registry")):
             raise Failure(
-                f"version badge present but no git tags (a manifest version field alone does not justify a registry badge): {target}")
+                f"version badge present but no git tags, no publish step in CI, "
+                f"and no registry declaration in the manifest: {target}")
+    # Advisory only, and checked last so the evidence checks above still run.
+    if len(badge_images) > 5:
+        raise SoftWarning(
+            f"{len(badge_images)} badge images found; 5 or fewer is recommended")
 
 
 def links_resolve(text, repo_root):
@@ -415,15 +547,65 @@ def no_placeholders(text):
     `<!-- TODO -->` marker is a deliberate deliverable of Tier 3 skeletons
     and is reported by the handover summary, not a validation failure."""
     visible = COMMENT_RE.sub("", text)
-    for token in ("TODO", "PLACEHOLDER", "Lorem ipsum", "{{", "}}"):
+    # Case-sensitive whole-word match for the two word tokens: a real leftover
+    # marker is uppercase, while ordinary prose legitimately uses the lowercase
+    # word when describing this very check.
+    for token in ("TODO", "PLACEHOLDER"):
+        if re.search(rf"\b{token}\b", visible):
+            raise Failure(f"placeholder text found: {token}")
+    for token in ("Lorem ipsum", "{{", "}}"):
         if token.lower() in visible.lower():
             raise Failure(f"placeholder text found: {token}")
 
 
+def print_report(text, evidence, budget=None):
+    """Print readme metrics used by the section-budget and section rules."""
+    heads = headings(text)
+    service = re.compile(
+        r"shields\.io|badgen\.net|badge|star-history\.com|circleci|"
+        r"travis-ci|codecov|coveralls", re.I)
+    badges = [m.group(1) for m in BADGE_RE.finditer(strip_fences(text))]
+    lines = text.count("\n") + 1
+    toc = bool(re.search(r"table of contents|^- \[.+\]\(#", text, re.M | re.I))
+    mermaid = sum(1 for lang, _ in FENCE_RE.findall(text) if lang.lower() == "mermaid")
+    print(f"[INFO] lines: {lines}")
+    print(f"[INFO] headings: {len(heads)} (level 2: {sum(1 for l, _ in heads if l == 2)})")
+    print(f"[INFO] badge images: {len([b for b in badges if service.search(b)])}")
+    print(f"[INFO] table of contents: {'yes' if toc else 'no'}")
+    print(f"[INFO] mermaid blocks: {mermaid}")
+    print(f"[INFO] code blocks: {len(FENCE_RE.findall(text))}")
+    print("[INFO] evidence: " + " ".join(
+        f"{k}={evidence[k]}" for k in
+        ("manifest", "action", "docs", "docs_site", "workflows", "tags",
+         "coverage", "publish", "registry")))
+    hub = hub_shape(text, evidence)
+    print("[INFO] hub shape: "
+          + ("yes (start path delegated to the documentation link)"
+             if hub else "no"))
+    if budget is not None:
+        state = "within" if lines <= budget else f"OVER by {lines - budget}"
+        print(f"[INFO] line budget: {budget} ({state})")
+
+
 def main(argv=None):
     argv = list(argv if argv is not None else sys.argv[1:])
+    report = False
+    budget = None
+    if "--report" in argv:
+        argv.remove("--report")
+        report = True
+    if "--budget" in argv:
+        i = argv.index("--budget")
+        try:
+            budget = int(argv[i + 1])
+        except (IndexError, ValueError):
+            sys.stderr.write("error: --budget requires an integer\n")
+            return 1
+        del argv[i:i + 2]
     if len(argv) != 2:
-        sys.stderr.write("usage: validate-readme.py <README.md> <repo_root>\n")
+        sys.stderr.write(
+            "usage: validate-readme.py [--report] [--budget N] "
+            "<README.md> <repo_root>\n")
         return 1
     readme_path = Path(argv[0]).expanduser().resolve()
     repo_root = Path(argv[1]).expanduser().resolve()
@@ -437,6 +619,12 @@ def main(argv=None):
 
     text = read_text(readme_path)
     evidence = repo_evidence(repo_root)
+
+    if report:
+        print_report(text, evidence, budget)
+    elif hub_shape(text, evidence):
+        print("[INFO] hub shape: install/usage delegated to the documentation "
+              "link — confirm it reaches a start path (manual check)")
 
     checks = (
         ("required sections (adaptive)", lambda: required_sections_present(text, evidence)),
@@ -453,6 +641,8 @@ def main(argv=None):
         try:
             check()
             print(f"[PASS] {name}")
+        except SoftWarning as e:
+            print(f"[WARN] {name}: {e}")
         except Failure as e:
             print(f"[FAIL] {name}: {e}")
             failed = True

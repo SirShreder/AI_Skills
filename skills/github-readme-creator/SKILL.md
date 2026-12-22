@@ -35,7 +35,7 @@ description: >-
   - **Audit Only:** analyze documentation gaps and output recommendations without modifying files.
   - Audit Only requires an existing `README.md`; if none exists, **MUST** ask the user to choose a different mode.
 - Definition: each of the three questions above requires an answer from the user; an answer the user already supplied counts as that answer.
-- **MUST NOT** scan the repository, draft content, assemble the README, validate, present, or write any file until the user has confirmed answers to every question above.
+- **MUST NOT** scan the repository, draft content, assemble the README, validate, present, or write any file in the repository being documented until the user has confirmed answers to every question above.
 - If the user already supplied an answer to one of the three questions, **MUST** use that answer in the Phase 1 Step 2 requirements summary.
 - **MUST NOT** re-ask a question whose answer the user already supplied.
 
@@ -65,30 +65,28 @@ description: >-
 - In Full Overwrite mode, **MUST** extract the non-code elements to preserve (chat links, origin story, custom banners) into an explicit preserve-list shown in the Phase 5 report.
 - Definition: in Audit Only mode, the existing `README.md` is the object of analysis.
 - In Audit Only mode, **MAY** run `scripts/validate-readme.py` against the existing `README.md` as read-only evidence and report its failures in the audit report.
-- **MUST** infer project type (library, CLI, application, service, monorepo), primary audience, core value, and README language from repository evidence.
+- **MUST** infer project type (action/plugin, CLI, library, service, knowledge list, templates), primary audience, core value, and README language from repository evidence.
 - If the evidence is ambiguous or conflicts with the user's answers in Phase 1, **MUST** ask the user to confirm.
 - **MUST** state the chosen reading in the handover summary.
 
 ### Step 2. Classify the repository archetype and select sections
 
-- **MUST** classify the repository into one of five archetypes:
-  - **End-User Tool / CLI / App:** focus on visual demo, installation methods, and practical command recipes.
-  - **Library / SDK / API:** focus on package installation, public interfaces, code examples, and version compatibility.
-  - **Service / Backend / Monorepo:** focus on system architecture (Mermaid), environment variables, and deployment.
-  - **Knowledge Base / Awesome List / Course:** focus on Table of Contents, navigation, selection criteria, and usage instructions.
-  - **Templates / Dotfiles / Configs / Prompts:** focus on file structure and direct copy/template integration.
-- If the repository is a Tier 3 skeleton, **MUST** derive the archetype from the user's stated core project goal.
-- **MUST** state the detected archetype and reasoning briefly in the response preamble when confidence is at least 85%, so the user can correct it if needed.
-- **Low Confidence (< 85%) or Hybrid Project:** **MUST** use the agent's structured-question tool to offer 2–3 archetype options with brief explanations of how the README structure and target audience focus will differ for each.
-- After archetype is confirmed, **MUST** choose sections based on repository contents (per GitHub README best practices — answer "what is this," "why use it," "how to get started"):
-  - Badges: **MUST** follow the two-tier evidence rules in `references/evidence-policy.md`.
-  - Configuration — requires config files, environment variables, or a config schema.
-  - Contributing — requires `CONTRIBUTING.md` or an indication that the repo accepts contributions.
-  - License — requires a `LICENSE` file.
-  - Community & support — requires links to issues, discussions, or chat.
+- **MUST** classify the repository into exactly one archetype by applying the matching criteria in `references/archetypes.md` → "Archetype matching criteria" to the repository evidence gathered in Phase 2 Step 1.
+- **MUST** record the detected archetype (and the `monorepo: true` attribute, if applicable) in the Phase 2 preamble so the classification is traceable.
+- **MUST** record a `monorepo: true` attribute when the repository is a monorepo (evidence: `packages/`, `workspaces`, or multiple language manifests at the top level); per-package navigation is added under any archetype per `references/archetypes.md` and never replaces an archetype.
+- If the repository is a Tier 3 skeleton, **MUST** derive the archetype from the user's stated core project goal (gathered in Phase 2 Step 1) and record it in the preamble.
+- Tiebreaker for hybrid projects: classify by the **primary consumption mechanism** — install-and-run commands point to **End-User Tool / CLI / App**; import-or-depend code points to **Library / SDK / API**.
+- **MUST** state the detected archetype, the matching evidence, and the confidence briefly in the response preamble when confidence is at least 85%, so the user can correct it if needed.
+- **Low Confidence (< 85%) or Hybrid Project:** **MUST** use the agent's structured-question tool to offer 2–3 archetype options with brief explanations of how the README structure and target audience focus will differ for each. **MUST** record the user's archetype selection in the preamble.
+- After archetype is confirmed, **MUST** choose sections from the confirmed archetype's guide in `references/archetypes.md`, combined with the consumption mechanism (installable vs no-build) and the purpose emphasis from `references/readme-structure.md` → "Purpose emphasis". Where `references/readme-structure.md` → "Section order (adaptive)" states that the archetype guide wins, **MUST** defer to the archetype guide for section order.
+- **MUST** apply the hub shape from `references/archetypes.md` → "Hub shape" when its evidence is present, and record `shape: hub` in the preamble.
+- Badges: **MUST** follow the two-tier evidence rules in `references/evidence-policy.md`.
+- **MUST** include Configuration, Contributing, Community & support, and License only when their gate is met — see `references/readme-structure.md` → "Section gating rules" and `references/archetypes.md` → "License handling".
+- **MUST** include conditional sections only when evidenced: Project Status (maintenance/deprecation notice), Troubleshooting (known issues/FAQ), Getting Help / Support (linked support channels), Maintainers / Sponsors (listed in repo). See `references/archetypes.md` → per-archetype "Anti-patterns" for gating rules.
 - **MUST** omit any section the repository does not support.
 - **MUST** determine from repository evidence which optional features are available: documentation site link, demo link, community links.
 - **MUST** present only the available optional features to the user.
+- If no optional feature is evidenced, **MUST** record "none available" and continue without a confirmation round trip.
 - **MUST** include an optional feature only after user confirmation.
 - **MUST** skip the optional-features check in Audit Only mode (no draft exists).
 
@@ -100,20 +98,20 @@ Shared drafting rules for this phase:
 - **MUST** draft each section grounded in repository evidence or explicit user confirmation.
 - **MUST** write all prose in the language confirmed in Phase 1.
 - **MUST** keep code, commands, config keys, badge URLs, and file paths verbatim.
-- **MUST** translate structural strings (Table of Contents labels, `⬆ Back to top`) with the prose.
+- **MUST** translate structural strings (Table of Contents labels, navigation labels) with the prose.
 - **MUST NOT** invent commands, APIs, links, badges, performance claims, compatibility promises, release data, community locations, license terms, architecture components, data flows, or repository ownership.
 - Every external claim **MUST** be traceable to a file in the repo.
-- **MUST** use `assets/README.md.tmpl` as the shape guide.
 
 ### Step 1. Build the above-the-fold header
 
 - **MUST** check `assets/`, `docs/`, `images/`, and `.github/` for existing visuals (`.png`, `.svg`, `.gif`, `.webp`).
 - If visual assets exist, **MUST** include the logo, banner, or demo screenshot/GIF at the top.
 - If NO visual assets exist, **MUST NOT** insert broken image links or fake paths.
-- If NO visual assets exist, **MUST** build a clean typographic header: `# Project Name` + one-sentence concrete value proposition, and up to five evidence-gated badges.
+- If NO visual assets exist, **MUST** build a clean typographic header: `# Project Name` + one-sentence concrete value proposition, and evidence-gated badges within the cap owned by `references/evidence-policy.md`.
 - **MUST** record the result of this visual-asset check as a fact carried into the Phase 5 summary, where it gates the Optional Visual Asset Offer.
 - If NO visual assets exist, **MUST** present the Optional Visual Asset Offer in the conversation immediately after the header block is complete: offer to generate a ready-to-use `.github/assets/banner.svg` or tailored prompts for image-generation models. The Phase 5 summary repeats this offer; Phase 5 does not produce it for the first time.
-- **MUST** place a Routing Bar (for example `Quick Start · Documentation · Build from Source · Contributing`) after the badges, before the first section.
+- **MUST** place a Routing Bar (for example `Quick Start · Documentation · Build from Source · Contributing`) after the badges when the repository has a documentation site or four or more sections.
+- **MUST NOT** place a Routing Bar when the README has fewer than three sections.
 
 ### Step 2. Draft the body sections
 
@@ -126,14 +124,16 @@ Shared drafting rules for this phase:
   - For no-build repositories (templates, configs, scripts, prompts), **MUST** create a **How to Use / Integration** section explaining exact file paths to copy, GitHub "Use this template" button usage, or how to reference/import the files directly.
 - **MUST** populate domain sections only backed by verified facts:
   - Definition: Features & Use Cases — a bullet list where each item states a specific capability, supported input/output, or concrete constraint.
-  - Definition: Architecture / Data Flow — a concise Mermaid diagram (`flowchart` or `sequenceDiagram`) for multi-component services, APIs, or pipelines.
-  - Definition: Configuration / Environment Variables — a Markdown table (`Variable | Required | Default | Description`) derived strictly from `.env.example` or config schemas.
+  - Definition: How it works — prose, a linked architecture image, or a plain-text component tree.
+  - Definition: Configuration / Environment Variables — a Markdown table in one of the column sets owned by `references/readme-structure.md` → "Configuration table format", derived strictly from `.env.example`, a config schema, or a manifest.
   - Definition: Critical Warnings — GitHub Alerts (`> [!WARNING]`, `> [!NOTE]`, `> [!IMPORTANT]`) for security caveats, breaking requirements, or unofficial mirror warnings.
 
 ### Step 3. Apply volume decomposition
 
-- If README exceeds ~250–300 lines, **MUST** generate a compact Table of Contents near the top.
-- If README exceeds ~250–300 lines, **MUST** add `⬆ Back to top` anchor links at the end of major sections.
+- **MUST** apply the section budget of the confirmed archetype (`references/archetypes.md` → "Section budget").
+- **MAY** measure the draft with `scripts/validate-readme.py --report --budget <N> <draft> <repo_root>` to compare its line count with that budget.
+- **MUST** add a compact Table of Contents when the draft exceeds the archetype budget or contains more than ten level-2 sections.
+- **MUST NOT** add `⬆ Back to top` links unless the user asks for them.
 - **MUST** move exhaustive API references, long CLI flag lists, or large tables into `docs/`.
 - **MUST** link to each moved section from the README with a brief summary.
 - **MUST** keep `License`, `Contributing`, and `Security` sections brief (1–2 sentences).
@@ -158,7 +158,7 @@ Shared drafting rules for this phase:
 ### Step 2. Run the manual checks and fix failures
 
 - **MUST** run the checks in `references/validation-checklist.md`.
-- **MUST** verify manually the checklist items the validator cannot check: archetype match, purpose emphasis, tone, handover shape, and version-badge registry publication.
+- **MUST** verify manually the checklist items the validator cannot check (`references/validation-checklist.md` → "Manual-only checks"): archetype match, purpose emphasis, hub start path, tone, handover shape, and version-badge registry publication.
 - **MUST** verify anchor links and GitHub Flavored Markdown syntax manually (the validator does not check these).
 - A link to a planned section-split page under `docs/` **MUST** be left in place even though the validator reports it unresolved; the page is written with the README in Phase 5 Step 3.
 - **MUST** fix any validation failures, except the expected section-split pending links above.
@@ -238,17 +238,17 @@ Python 3 — required to run `scripts/validate-readme.py` in Phase 4. The skill 
 ## Success criteria
 
 Testable (programmatic):
-- Generated README.md **MUST** contain: title (H1), a description paragraph under it, and the sections the repository's consumption mechanism supports (see Phase 4's adaptive requirements) — install/getting-started and usage sections for installable repos, a How to Use / Integration or usage section for no-build repos.
+- Generated README.md **MUST** contain: title (H1), a description paragraph under it, and the sections the repository's consumption mechanism supports (see Phase 4's adaptive requirements) — install/getting-started and usage sections for installable repos, a How to Use / Integration or usage section for no-build repos; when the hub shape applies, a verified start path or its documentation link stands in for them.
 - Section order **MUST** reflect the purpose confirmed in Phase 1 (per `references/readme-structure.md` → "Purpose emphasis").
 - README.md **MUST NOT** contain invented commands — every command token in a code block is a standard tool, a tool installed by the README itself, or a real file in the repo.
 - Badges **MUST** be evidence-gated or user-confirmed (Phase 2 Step 2 tiers).
-- Badges **MUST NOT** exceed 5.
+- Badges **MUST** satisfy the cap and evidence rules in `references/evidence-policy.md` → "Badges and visual header".
 - Internal links **MUST** resolve to real files in the repo.
 - README.md **MUST NOT** contain placeholder text (TODO, PLACEHOLDER, Lorem ipsum, unsubstituted template variables) outside deliberate `<!-- TODO -->` markers.
 - Deliberate `<!-- TODO -->` markers **MUST** be listed in the handover report.
-- Mermaid diagram syntax **MUST** be valid (`flowchart` or `sequenceDiagram` blocks only).
+- Mermaid diagram syntax, when the user requested a diagram, **MUST** be valid (`flowchart` or `sequenceDiagram` blocks only).
 - No broken image links — every image path **MUST** resolve to an existing file in `assets/`, `docs/`, `images/`, or `.github/`.
-- Configuration table (if present) **MUST** follow `Variable | Required | Default | Description` format.
+- Configuration table (if present) **MUST** follow one of the formats owned by `references/readme-structure.md` → "Configuration table format".
 
 Human-judged:
 - README reads well and is scannable — a landing page, not a documentation dump.
@@ -258,9 +258,9 @@ Human-judged:
 ## Reference material
 
 - `references/readme-structure.md` — header block, section order, purpose emphasis, configuration table format.
-- `references/archetypes.md` — per-archetype section set, order, example types, and anti-patterns.
+- `references/archetypes.md` — matching criteria, per-archetype section set and order, section budget, license guidance, and anti-patterns.
 - `references/evidence-policy.md` — what counts as evidence, commands and examples, badges, public surface findings.
 - `references/section-split.md` — when a section moves to its own page under `docs/`.
 - `references/validation-checklist.md` — pre-handover checks and handover summary shape.
 - `scripts/validate-readme.py` — validates a generated README for invented claims, badges, links, sections, placeholders.
-- `assets/README.md.tmpl` — standard README skeleton with placeholders.
+- `scripts/selftest.py` — regression self-test for the placeholder check; run it after editing that logic.
